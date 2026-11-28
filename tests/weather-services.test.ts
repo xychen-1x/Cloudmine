@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { searchPhilippineLocations } from "@/lib/weather/geocoding";
 import {
-  FORECAST_EQUIVALENT_CALL_WEIGHT,
+  FORECAST_VARIABLE_COUNT,
   FORECAST_REVALIDATE_SECONDS,
   getPhilippineForecast,
 } from "@/lib/weather/forecast";
@@ -19,15 +19,22 @@ const location: ResolvedLocation = {
 };
 
 function openMeteoForecast() {
-  const hourlyTimes = Array.from({ length: 48 }, (_, index) => {
-    const day = 24 + Math.floor(index / 24);
-    const hour = index % 24;
-    return `2026-11-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00`;
-  });
+  const currentTime = Math.floor(Date.now() / 3_600_000) * 3_600;
+  const utcOffsetSeconds = 28_800;
+  const hourlyTimes = Array.from({ length: 48 }, (_, index) => currentTime + index * 3_600);
+  const currentDate = new Date((currentTime + utcOffsetSeconds) * 1_000);
+  const year = currentDate.getUTCFullYear();
+  const month = currentDate.getUTCMonth();
+  const day = currentDate.getUTCDate();
+  const dailyTimes = Array.from({ length: 7 }, (_, index) =>
+    Date.UTC(year, month, day + index - 1, 16) / 1_000
+  );
   return {
     timezone: "Asia/Manila",
+    utc_offset_seconds: utcOffsetSeconds,
     current: {
-      time: "2026-11-24T08:00",
+      time: currentTime,
+      is_day: 1,
       temperature_2m: 30,
       apparent_temperature: 34,
       relative_humidity_2m: 75,
@@ -39,9 +46,10 @@ function openMeteoForecast() {
       precipitation_probability: hourlyTimes.map(() => 25),
       precipitation: hourlyTimes.map(() => 0),
       weather_code: hourlyTimes.map(() => 2),
+      is_day: hourlyTimes.map(() => 1),
     },
     daily: {
-      time: ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"],
+      time: dailyTimes,
       temperature_2m_max: [32, 32, 31, 30, 31, 32, 32],
       temperature_2m_min: [25, 25, 24, 24, 25, 25, 25],
       precipitation_probability_max: [20, 35, 60, 70, 25, 15, 10],
@@ -82,7 +90,7 @@ describe("Open-Meteo request construction", () => {
     expect(options.next?.revalidate).toBe(86_400);
   });
 
-  it("requests the approved 12 variables and caches a forecast for 600 seconds", async () => {
+  it("requests the approved 14 variables and caches a forecast for 600 seconds", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(openMeteoForecast()), {
       status: 200,
       headers: {
@@ -101,16 +109,19 @@ describe("Open-Meteo request construction", () => {
     const current = requestUrl.searchParams.get("current")?.split(",") ?? [];
     const hourly = requestUrl.searchParams.get("hourly")?.split(",") ?? [];
     const daily = requestUrl.searchParams.get("daily")?.split(",") ?? [];
-    expect(current).toHaveLength(4);
-    expect(hourly).toHaveLength(4);
+    expect(current).toHaveLength(5);
+    expect(hourly).toHaveLength(5);
     expect(daily).toHaveLength(4);
-    expect(current.length + hourly.length + daily.length).toBe(12);
+    expect(current.length + hourly.length + daily.length).toBe(14);
+    expect(current).toContain("is_day");
+    expect(hourly).toContain("is_day");
     expect(requestUrl.searchParams.get("forecast_days")).toBe("7");
-    expect(requestUrl.searchParams.get("timezone")).toBe("auto");
+    expect(requestUrl.searchParams.get("timezone")).toBe("Asia/Manila");
+    expect(requestUrl.searchParams.get("timeformat")).toBe("unixtime");
     expect(requestUrl.searchParams.get("temperature_unit")).toBe("celsius");
     expect(requestUrl.searchParams.get("precipitation_unit")).toBe("mm");
     expect(options.next?.revalidate).toBe(FORECAST_REVALIDATE_SECONDS);
-    expect(FORECAST_EQUIVALENT_CALL_WEIGHT).toBe(1.2);
+    expect(FORECAST_VARIABLE_COUNT).toBe(14);
   });
 
   it("rejects an invalid HTTP Date header as an unverifiable timestamp", async () => {
