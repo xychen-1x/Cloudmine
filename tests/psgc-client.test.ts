@@ -104,7 +104,7 @@ describe("locally bundled PSGC Q3 2026 directory", () => {
     expect(data.areas.filter((area) => area[0] === "1999900000")).toHaveLength(1);
     expect(data.cities.filter((city) => city[3] === "City")).toHaveLength(149);
     expect(data.cities.filter((city) => city[3] === "Mun")).toHaveLength(1493);
-    expect(data.cities.reduce((count, city) => count + city[4].length, 0)).toBe(42010);
+    expect(data.cities.reduce((count, city) => count + (Array.isArray(city[4]) ? city[4].length : 0), 0)).toBe(42010);
     expect(data.subMunicipalities).toHaveLength(14);
   });
 });
