@@ -5,8 +5,6 @@ import { parseForecastResponse } from "./validation";
 import type { ResolvedLocation, WeatherResult, WeatherForecast } from "./types";
 
 export const FORECAST_REVALIDATE_SECONDS = 600;
-export const FORECAST_VARIABLE_COUNT = 14;
-
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const REQUEST_TIMEOUT_MS = 8_000;
 
@@ -32,6 +30,9 @@ const DAILY_VARIABLES = [
   "weather_code",
   "precipitation_probability_max",
 ] as const;
+
+export const FORECAST_VARIABLE_COUNT =
+  CURRENT_VARIABLES.length + HOURLY_VARIABLES.length + DAILY_VARIABLES.length;
 
 function parseHttpDate(value: string | null): string | null {
   if (!value) return null;
@@ -59,7 +60,18 @@ function buildForecastUrl(location: ResolvedLocation): URL {
   url.searchParams.set("timezone", location.timezone);
   url.searchParams.set("timeformat", "unixtime");
   url.searchParams.set("forecast_days", "7");
+  // Stable ordering makes the complete GET URL the canonical Next.js Data Cache identity.
+  url.searchParams.sort();
   return url;
+}
+
+/**
+ * Canonical weather-data identity. Display names and GeoNames IDs are excluded:
+ * the forecast payload is determined by coordinates, timezone, variables,
+ * units, format, and forecast horizon, all represented in this URL.
+ */
+export function getForecastRequestIdentity(location: ResolvedLocation): string {
+  return buildForecastUrl(location).toString();
 }
 
 export async function getPhilippineForecast(

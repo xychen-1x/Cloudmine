@@ -5,6 +5,7 @@ on:
     branches:
       - phase-1/ai-provider-abstraction
       - phase-2/weather-dashboard
+      - phase-3/stage-1-data-foundations
   pull_request:
     branches:
       - main

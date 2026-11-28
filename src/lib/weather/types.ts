@@ -16,13 +16,21 @@ export type WeatherResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: WeatherError };
 
-export type LocationSearchItem = {
+/**
+ * Canonical provider identity for an Open-Meteo/GeoNames location.
+ * The numeric ID is the stable provider ID; names are presentation fields.
+ * countryCode is ISO 3166-1 alpha-2 and timezone is an IANA time-zone ID.
+ */
+export type LocationIdentity = {
   id: number;
+  countryCode: string;
+  timezone: string;
+};
+
+export type LocationSearchItem = LocationIdentity & {
   name: string;
   admin1: string | null;
   country: string;
-  countryCode: "PH";
-  timezone: string;
 };
 
 export type ResolvedLocation = LocationSearchItem & {

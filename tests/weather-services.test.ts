@@ -3,6 +3,7 @@ import { searchPhilippineLocations } from "@/lib/weather/geocoding";
 import {
   FORECAST_VARIABLE_COUNT,
   FORECAST_REVALIDATE_SECONDS,
+  getForecastRequestIdentity,
   getPhilippineForecast,
 } from "@/lib/weather/forecast";
 import type { ResolvedLocation } from "@/lib/weather/types";
@@ -64,6 +65,34 @@ afterEach(() => {
 });
 
 describe("Open-Meteo request construction", () => {
+  it("builds a canonical forecast identity from request inputs, not display identity", () => {
+    const renamed = {
+      ...location,
+      id: 1717512,
+      name: "Quezon City",
+      admin1: "Metro Manila",
+    };
+    expect(getForecastRequestIdentity(renamed)).toBe(getForecastRequestIdentity(location));
+
+    const otherTimezone = {
+      ...location,
+      timezone: "Asia/Singapore",
+    };
+    expect(getForecastRequestIdentity(otherTimezone)).not.toBe(getForecastRequestIdentity(location));
+
+    const otherCoordinates = {
+      ...location,
+      latitude: 14.6,
+    };
+    expect(getForecastRequestIdentity(otherCoordinates)).not.toBe(getForecastRequestIdentity(location));
+
+    const identity = new URL(getForecastRequestIdentity(location));
+    expect([...identity.searchParams.keys()]).toEqual([...identity.searchParams.keys()].sort());
+    expect(identity.searchParams.get("timeformat")).toBe("unixtime");
+    expect(identity.searchParams.get("forecast_days")).toBe("7");
+    expect(FORECAST_VARIABLE_COUNT).toBe(14);
+  });
+
   it("sends a Philippine-only geocoding request with a 24-hour data-cache TTL", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       results: [{

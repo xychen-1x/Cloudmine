@@ -19,7 +19,7 @@ function toPublicLocation(location: {
   name: string;
   admin1: string | null;
   country: string;
-  countryCode: "PH";
+  countryCode: string;
   timezone: string;
 }): LocationSearchItem {
   return {

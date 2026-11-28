@@ -30,6 +30,14 @@ function isUnixTimestamp(value: unknown): value is number {
   return Number.isSafeInteger(value) && typeof value === "number" && value >= 0;
 }
 
+function isLocationId(value: unknown): value is number {
+  return Number.isSafeInteger(value) && typeof value === "number" && value > 0;
+}
+
+function isCountryCode(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Z]{2}$/.test(value);
+}
+
 function isDayFlag(value: unknown): value is number | null {
   return value === null || value === 0 || value === 1;
 }
@@ -38,17 +46,19 @@ function isStrictlyIncreasing(values: number[]): boolean {
   return values.every((value, index) => index === 0 || values[index - 1] < value);
 }
 
-function isTimeZone(value: unknown): value is string {
-  if (typeof value !== "string" || value.length < 3 || value.length > 64) return false;
+function canonicalTimeZone(value: unknown): string | null {
+  if (typeof value !== "string" || value.length < 3 || value.length > 64) return null;
   try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
+    return new Intl.DateTimeFormat("en", { timeZone: value }).resolvedOptions().timeZone;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function parseLocation(value: unknown): ResolvedLocation | null {
+function parseLocation(
+  value: unknown,
+  expectedCountryCode: string | null,
+): ResolvedLocation | null {
   if (!isObject(value)) return null;
 
   const id = value.id;
@@ -58,15 +68,15 @@ function parseLocation(value: unknown): ResolvedLocation | null {
   const latitude = value.latitude;
   const longitude = value.longitude;
   const admin1 = value.admin1;
-  const timezone = value.timezone;
 
   if (
-    !Number.isSafeInteger(id) ||
+    !isLocationId(id) ||
     typeof name !== "string" ||
     name.trim().length === 0 ||
     typeof country !== "string" ||
     country.trim().length === 0 ||
-    countryCode !== "PH" ||
+    !isCountryCode(countryCode) ||
+    (expectedCountryCode !== null && countryCode !== expectedCountryCode) ||
     !isFiniteNumber(latitude) ||
     latitude < -90 ||
     latitude > 90 ||
@@ -77,25 +87,37 @@ function parseLocation(value: unknown): ResolvedLocation | null {
     return null;
   }
 
-  const resolvedTimezone = isTimeZone(timezone) ? timezone : "Asia/Manila";
+  const providerTimezone = canonicalTimeZone(value.timezone);
+  // The Philippines has one civil time zone, so retain its established safe
+  // fallback. Other countries must supply a valid provider IANA timezone.
+  const timezone = providerTimezone ?? (countryCode === "PH" ? "Asia/Manila" : null);
+  if (!timezone) return null;
+
   return {
-    id: id as number,
+    id,
     name: name.trim(),
     admin1: typeof admin1 === "string" && admin1.trim() ? admin1.trim() : null,
     country: country.trim(),
-    countryCode: "PH",
+    countryCode,
     latitude,
     longitude,
-    timezone: resolvedTimezone,
+    timezone,
   };
 }
 
-export function parseLocationSearchResponse(payload: unknown): ResolvedLocation[] | null {
-  if (!isObject(payload) || !Array.isArray(payload.results)) return null;
+export function parseLocationSearchResponse(
+  payload: unknown,
+  expectedCountryCode: string | null = "PH",
+): ResolvedLocation[] | null {
+  if (
+    !isObject(payload) ||
+    !Array.isArray(payload.results) ||
+    (expectedCountryCode !== null && !isCountryCode(expectedCountryCode))
+  ) return null;
 
   const unique = new Map<number, ResolvedLocation>();
   for (const item of payload.results) {
-    const location = parseLocation(item);
+    const location = parseLocation(item, expectedCountryCode);
     if (location) unique.set(location.id, location);
     if (unique.size >= 8) break;
   }
@@ -106,11 +128,17 @@ export function parseLocationSearchResponse(payload: unknown): ResolvedLocation[
 export function parseLocationByIdResponse(
   payload: unknown,
   requestedId: number,
+  expectedCountryCode: string | null = "PH",
 ): ResolvedLocation | null {
+  if (
+    !isLocationId(requestedId) ||
+    (expectedCountryCode !== null && !isCountryCode(expectedCountryCode))
+  ) return null;
+
   const candidate = isObject(payload) && Array.isArray(payload.results)
-    ? payload.results[0]
+    ? payload.results.find((item) => isObject(item) && item.id === requestedId)
     : payload;
-  const location = parseLocation(candidate);
+  const location = parseLocation(candidate, expectedCountryCode);
   return location?.id === requestedId ? location : null;
 }
 
@@ -189,15 +217,15 @@ export function parseForecastResponse(
     !isObject(payload) ||
     !isObject(payload.hourly) ||
     !isObject(payload.daily) ||
-    !isTimeZone(payload.timezone) ||
-    !isTimeZone(fallbackTimezone) ||
     !Number.isInteger(payload.utc_offset_seconds) ||
     typeof payload.utc_offset_seconds !== "number" ||
     payload.utc_offset_seconds < -50_400 ||
     payload.utc_offset_seconds > 50_400
-  ) {
-    return null;
-  }
+  ) return null;
+
+  const responseTimezone = canonicalTimeZone(payload.timezone);
+  const locationTimezone = canonicalTimeZone(fallbackTimezone);
+  if (!responseTimezone || !locationTimezone || responseTimezone !== locationTimezone) return null;
 
   const utcOffsetSeconds = payload.utc_offset_seconds;
   const current = readCurrent(payload.current);
@@ -294,7 +322,7 @@ export function parseForecastResponse(
 
   return {
     // The GeoNames-resolved IANA timezone is the canonical location timezone.
-    timezone: fallbackTimezone,
+    timezone: locationTimezone,
     current,
     hourly,
     daily,

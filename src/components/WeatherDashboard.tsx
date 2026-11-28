@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getResponseAgeState, getResponseAgeMinutes } from "@/lib/weather/freshness";
 import { describeWeatherCode } from "@/lib/weather/weather-codes";
+import { formatUnixTimeInTimeZone } from "@/lib/weather/time";
 import type {
   DailyWeather,
   HourlyWeather,
@@ -23,17 +24,7 @@ function formatTemperature(value: number | null): string {
 }
 
 function formatTime(value: number, timezone: string): string {
-  if (!Number.isSafeInteger(value) || value <= 0) return "—";
-  try {
-    return new Intl.DateTimeFormat("en-PH", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-      timeZone: timezone,
-    }).format(new Date(value * 1_000));
-  } catch {
-    return "—";
-  }
+  return formatUnixTimeInTimeZone(value, timezone);
 }
 
 function formatDay(value: string): string {

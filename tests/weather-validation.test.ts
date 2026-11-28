@@ -78,8 +78,32 @@ describe("Open-Meteo payload validation", () => {
   it("rejects malformed location records and non-Philippine ID lookups", () => {
     expect(parseLocationSearchResponse({ results: [{ id: "not-a-number" }] })).toEqual([]);
     expect(parseLocationSearchResponse({ error: true })).toBeNull();
+    expect(parseLocationSearchResponse({ results: [location(0), location(-1)] })).toEqual([]);
+    expect(parseLocationSearchResponse({ results: [{ ...location(4), country_code: "USA" }] })).toEqual([]);
     expect(parseLocationByIdResponse(location(7, "US"), 7)).toBeNull();
     expect(parseLocationByIdResponse(location(8), 7)).toBeNull();
+    expect(parseLocationByIdResponse(location(0), 0)).toBeNull();
+  });
+
+  it("supports a future country-neutral identity contract without enabling worldwide search", () => {
+    const newYork = {
+      ...location(99, "US"),
+      timezone: "America/New_York",
+    };
+    const parsed = parseLocationSearchResponse({ results: [newYork] }, null);
+    expect(parsed?.[0]).toMatchObject({
+      id: 99,
+      countryCode: "US",
+      timezone: "America/New_York",
+    });
+
+    const missingForeignTimezone = {
+      ...newYork,
+      timezone: "Invalid/Timezone",
+    };
+    expect(parseLocationSearchResponse({ results: [missingForeignTimezone] }, null)).toEqual([]);
+    // The production parser default remains PH-only.
+    expect(parseLocationSearchResponse({ results: [newYork] })).toEqual([]);
   });
 
   it("maps exactly 24 future hourly points and seven daily points", () => {
@@ -95,6 +119,12 @@ describe("Open-Meteo payload validation", () => {
     expect(parsed?.daily).toHaveLength(7);
     expect(parsed?.daily[0].date).toBe("2026-11-24");
     expect(parsed?.daily[0].maxTemperatureC).toBe(32);
+  });
+
+  it("rejects a provider timezone that disagrees with the canonical location timezone", () => {
+    const mismatch = forecastPayload();
+    mismatch.timezone = "America/New_York";
+    expect(parseForecastResponse(mismatch, "Asia/Manila", mismatch.current.time)).toBeNull();
   });
 
   it("rejects misaligned arrays, invalid probabilities and reversed daily ranges", () => {
@@ -133,6 +163,29 @@ describe("Open-Meteo payload validation", () => {
     );
     expect(parseForecastResponse(negative, "Pacific/Honolulu", negative.current.time)?.daily[0].date)
       .toBe("2026-11-24");
+  });
+
+  it("keeps daily calendar labels stable across a DST boundary", () => {
+    const payload = forecastPayload();
+    const now = Date.UTC(2026, 2, 28, 12) / 1_000;
+    payload.timezone = "Europe/Berlin";
+    payload.utc_offset_seconds = 3_600;
+    payload.current.time = now;
+    payload.hourly.time = Array.from({ length: 48 }, (_, index) => now + index * 3_600);
+    payload.daily.time = Array.from({ length: 7 }, (_, index) =>
+      Date.UTC(2026, 2, 27 + index, 23) / 1_000
+    );
+
+    const parsed = parseForecastResponse(payload, "Europe/Berlin", now);
+    expect(parsed?.daily.map((day) => day.date)).toEqual([
+      "2026-03-28",
+      "2026-03-29",
+      "2026-03-30",
+      "2026-03-31",
+      "2026-04-01",
+      "2026-04-02",
+      "2026-04-03",
+    ]);
   });
 
   it("rejects implausible current valid-time and invalid day/night flags", () => {
