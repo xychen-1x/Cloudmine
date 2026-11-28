@@ -141,7 +141,7 @@ describe("Open-Meteo payload validation", () => {
     expect(parseForecastResponse(tooOld, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
 
     const invalidFlag = forecastPayload();
-    invalidFlag.hourly.is_day[0] = 2;
+    invalidFlag.hourly.is_day[0] = 2 as 0 | 1;
     expect(parseForecastResponse(invalidFlag, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
   });
 });
