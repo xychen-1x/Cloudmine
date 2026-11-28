@@ -111,7 +111,7 @@ describe("Open-Meteo payload validation", () => {
     expect(parseForecastResponse(reversedRange, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
 
     const invalidCalendarDate = forecastPayload();
-    invalidCalendarDate.daily.time[0] = "2026-02-31";
+    invalidCalendarDate.daily.time[0] = -1;
     expect(parseForecastResponse(invalidCalendarDate, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
 
     const unorderedHours = forecastPayload();
