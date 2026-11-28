@@ -21,33 +21,36 @@ function location(id: number, countryCode = "PH") {
 }
 
 function forecastPayload() {
-  const times = Array.from({ length: 48 }, (_, index) => {
-    const hour = index % 24;
-    const day = 24 + Math.floor(index / 24);
-    return `2026-11-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:00`;
-  });
+  const currentTime = Date.UTC(2026, 10, 24, 0) / 1_000;
+  const hourlyTimes = Array.from({ length: 48 }, (_, index) => currentTime + index * 3_600);
+  const dailyTimes = Array.from({ length: 7 }, (_, index) =>
+    Date.UTC(2026, 10, 23 + index, 16) / 1_000
+  );
 
   return {
     timezone: "Asia/Manila",
+    utc_offset_seconds: 28_800,
     current: {
-      time: "2026-11-24T08:00",
+      time: currentTime,
+      is_day: 1,
       temperature_2m: 30.2,
       apparent_temperature: 35.1,
       relative_humidity_2m: 72,
       weather_code: 2,
     },
     hourly: {
-      time: times,
-      temperature_2m: times.map((_, index) => 29 - index / 10),
-      precipitation_probability: times.map(() => 25),
-      precipitation: times.map(() => 0),
-      weather_code: times.map(() => 2),
+      time: hourlyTimes,
+      temperature_2m: hourlyTimes.map((_, index) => 29 - index / 10),
+      precipitation_probability: hourlyTimes.map(() => 25),
+      precipitation: hourlyTimes.map(() => 0),
+      weather_code: hourlyTimes.map(() => 2),
+      is_day: hourlyTimes.map((_, index) => {
+        const localHour = (8 + index) % 24;
+        return localHour >= 6 && localHour < 18 ? 1 : 0;
+      }),
     },
     daily: {
-      time: [
-        "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27",
-        "2026-11-28", "2026-11-29", "2026-11-30",
-      ],
+      time: dailyTimes,
       temperature_2m_max: [32, 32, 31, 30, 31, 32, 32],
       temperature_2m_min: [25, 25, 24, 24, 25, 25, 25],
       precipitation_probability_max: [20, 35, 60, 70, 25, 15, 10],
@@ -80,38 +83,66 @@ describe("Open-Meteo payload validation", () => {
   });
 
   it("maps exactly 24 future hourly points and seven daily points", () => {
-    const parsed = parseForecastResponse(forecastPayload(), "Asia/Manila");
+    const parsed = parseForecastResponse(forecastPayload(), "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000);
 
     expect(parsed).not.toBeNull();
     expect(parsed?.current.temperatureC).toBe(30.2);
     expect(parsed?.current.apparentTemperatureC).toBe(35.1);
     expect(parsed?.hourly).toHaveLength(24);
-    expect(parsed?.hourly[0].time).toBe("2026-11-24T08:00");
+    expect(parsed?.hourly[0].time).toBe(Date.UTC(2026, 10, 24, 0) / 1_000);
+    expect(parsed?.current.isDay).toBe(true);
+    expect(parsed?.hourly[0].isDay).toBe(true);
     expect(parsed?.daily).toHaveLength(7);
+    expect(parsed?.daily[0].date).toBe("2026-11-24");
     expect(parsed?.daily[0].maxTemperatureC).toBe(32);
   });
 
   it("rejects misaligned arrays, invalid probabilities and reversed daily ranges", () => {
     const misaligned = forecastPayload();
     misaligned.hourly.temperature_2m.pop();
-    expect(parseForecastResponse(misaligned, "Asia/Manila")).toBeNull();
+    expect(parseForecastResponse(misaligned, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
 
     const invalidProbability = forecastPayload();
     invalidProbability.daily.precipitation_probability_max[0] = 120;
-    expect(parseForecastResponse(invalidProbability, "Asia/Manila")).toBeNull();
+    expect(parseForecastResponse(invalidProbability, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
 
     const reversedRange = forecastPayload();
     reversedRange.daily.temperature_2m_min[0] = 35;
-    expect(parseForecastResponse(reversedRange, "Asia/Manila")).toBeNull();
+    expect(parseForecastResponse(reversedRange, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
 
     const invalidCalendarDate = forecastPayload();
     invalidCalendarDate.daily.time[0] = "2026-02-31";
-    expect(parseForecastResponse(invalidCalendarDate, "Asia/Manila")).toBeNull();
+    expect(parseForecastResponse(invalidCalendarDate, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
 
     const unorderedHours = forecastPayload();
     [unorderedHours.hourly.time[0], unorderedHours.hourly.time[1]] =
       [unorderedHours.hourly.time[1], unorderedHours.hourly.time[0]];
-    expect(parseForecastResponse(unorderedHours, "Asia/Manila")).toBeNull();
+    expect(parseForecastResponse(unorderedHours, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
+  });
+
+  it("converts daily UTC boundaries with positive and negative location offsets", () => {
+    const positive = forecastPayload();
+    expect(parseForecastResponse(positive, "Asia/Manila", positive.current.time)?.daily[0].date)
+      .toBe("2026-11-24");
+
+    const negative = forecastPayload();
+    negative.timezone = "Pacific/Honolulu";
+    negative.utc_offset_seconds = -36_000;
+    negative.daily.time = Array.from({ length: 7 }, (_, index) =>
+      Date.UTC(2026, 10, 24 + index, 10) / 1_000
+    );
+    expect(parseForecastResponse(negative, "Pacific/Honolulu", negative.current.time)?.daily[0].date)
+      .toBe("2026-11-24");
+  });
+
+  it("rejects implausible current valid-time and invalid day/night flags", () => {
+    const tooOld = forecastPayload();
+    tooOld.current.time -= 25 * 60 * 60;
+    expect(parseForecastResponse(tooOld, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
+
+    const invalidFlag = forecastPayload();
+    invalidFlag.hourly.is_day[0] = 2;
+    expect(parseForecastResponse(invalidFlag, "Asia/Manila", Date.UTC(2026, 10, 24, 0) / 1_000)).toBeNull();
   });
 });
 
