@@ -22,13 +22,18 @@ function formatTemperature(value: number | null): string {
   return value === null ? "—" : `${Math.round(value)}°`;
 }
 
-function formatTime(value: string): string {
-  const match = /T(\d{2}):(\d{2})/.exec(value);
-  if (!match) return "—";
-  const hour = Number(match[1]);
-  const suffix = hour >= 12 ? "PM" : "AM";
-  const hour12 = hour % 12 || 12;
-  return `${hour12}:${match[2]} ${suffix}`;
+function formatTime(value: number, timezone: string): string {
+  if (!Number.isSafeInteger(value) || value <= 0) return "—";
+  try {
+    return new Intl.DateTimeFormat("en-PH", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: timezone,
+    }).format(new Date(value * 1_000));
+  } catch {
+    return "—";
+  }
 }
 
 function formatDay(value: string): string {
