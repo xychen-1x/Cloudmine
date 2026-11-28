@@ -54,11 +54,11 @@ function responseAgeCopy(state: ReturnType<typeof getResponseAgeState>, age: num
   return "Open-Meteo response timestamp could not be verified";
 }
 
-function HourCard({ item }: { item: HourlyWeather }) {
+function HourCard({ item, timezone }: { item: HourlyWeather; timezone: string }) {
   const weather = describeWeatherCode(item.weatherCode);
   return (
     <article className="hour-card">
-      <p className="hour-time">{formatTime(item.time)}</p>
+      <p className="hour-time">{formatTime(item.time, timezone)}</p>
       <span className="hour-icon" aria-hidden="true">{weather.icon}</span>
       <p className="hour-temp">{formatTemperature(item.temperatureC)}</p>
       <p className="hour-rain">☔ {precipitationLabel(item.precipitationProbabilityPercent)} chance</p>
@@ -108,6 +108,7 @@ export function WeatherDashboard({
   const responseAgeState = getResponseAgeState(ageMinutes);
   const currentCanBePresented = responseAgeState === "fresh" || responseAgeState === "stale";
   const forecastCanBePresented = ageMinutes !== null && ageMinutes <= 360;
+  const timezone = forecast?.timezone ?? location.timezone;
   const currentDescription = forecast
     ? describeWeatherCode(forecast.current.weatherCode)
     : null;
@@ -138,7 +139,7 @@ export function WeatherDashboard({
           <section className={`freshness-banner freshness-${responseAgeState}`} aria-live="polite">
             <span className="freshness-dot" aria-hidden="true" />
             <span>{responseAgeCopy(responseAgeState, ageMinutes)}</span>
-            <span className="freshness-time">Valid time: {formatTime(forecast.current.time)}</span>
+            <span className="freshness-time">Valid time: {formatTime(forecast.current.time, timezone)}</span>
           </section>
 
           {!currentCanBePresented ? (
@@ -177,7 +178,7 @@ export function WeatherDashboard({
                 <div className="detail-tile">
                   <span className="detail-symbol" aria-hidden="true">🕒</span>
                   <span className="detail-label">Valid time</span>
-                  <strong>{formatTime(forecast.current.time)}</strong>
+                  <strong>{formatTime(forecast.current.time, timezone)}</strong>
                 </div>
               </div>
             </section>
@@ -194,7 +195,7 @@ export function WeatherDashboard({
                   <span className="section-unit">°C · Rain chance</span>
                 </div>
                 <div className="hourly-strip">
-                  {forecast.hourly.map((item) => <HourCard key={item.time} item={item} />)}
+                  {forecast.hourly.map((item) => <HourCard key={item.time} item={item} timezone={timezone} />)}
                 </div>
               </section>
 
