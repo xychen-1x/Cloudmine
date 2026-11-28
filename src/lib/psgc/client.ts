@@ -4,6 +4,7 @@ import directoryData from "@/data/psgc-directory-2026-q3.json";
 import {
   type PSGCArea,
   type PSGCChildSection,
+  type PSGCLevel,
   type PSGCParent,
   type PSGCAncestry,
   type PSGCLocationDetail,
@@ -271,12 +272,14 @@ function resultForSubMunicipality(subMunicipality: SubMunicipalityRecord): PSGCS
   const area = AREAS_BY_CODE.get(city.areaCode);
   if (!area) throw new Error(`PSGC directory is missing parent area ${city.areaCode}.`);
   const region = regionForArea(area);
+  const ancestry = ancestryForCity(city);
+  ancestry.cityMunicipality = parent({ ...city, type: city.type });
   return {
     code: subMunicipality.code,
     name: subMunicipality.name,
     level: "sub-municipality",
     fullName: [subMunicipality.name, city.name, region.name].join(", "),
-    ancestry: ancestryForCity(city),
+    ancestry,
   };
 }
 
