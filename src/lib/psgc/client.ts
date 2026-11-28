@@ -8,6 +8,7 @@ import {
   type PSGCChildSection,
   type PSGCLocationDetail,
   type PSGCSearchResult,
+  type PSGCLevel,
 } from "./types";
 
 const PSGC_API_BASE_URL = "https://psgc.billyjamesramos.com/api/v1";
@@ -113,6 +114,17 @@ async function fetchAreaList(path: string): Promise<PSGCArea[]> {
   return data.filter(isPSGCArea);
 }
 
+function withLevel(items: PSGCArea[], level: PSGCLevel): PSGCArea[] {
+  return items.map((item) => ({ ...item, level }));
+}
+
+function withCityMunicipalityLevels(items: PSGCArea[]): PSGCArea[] {
+  return items.map((item) => ({
+    ...item,
+    level: item.type === "City" ? "city" : "municipality",
+  }));
+}
+
 export async function getPSGCChildren(
   location: PSGCLocationDetail,
 ): Promise<PSGCChildSection[]> {
@@ -128,8 +140,11 @@ export async function getPSGCChildren(
     ]);
 
     return [
-      { title: "Provinces", items: provinces },
-      { title: "Cities and municipalities outside provinces", items: independentAreas },
+      { title: "Provinces", items: withLevel(provinces, "province") },
+      {
+        title: "Cities and municipalities outside provinces",
+        items: withCityMunicipalityLevels(independentAreas),
+      },
     ].filter((section) => section.items.length > 0);
   }
 
@@ -138,7 +153,10 @@ export async function getPSGCChildren(
       "provinces/" + code + "/cities-municipalities" +
       toQuery({ page: 1, limit: 500 }),
     );
-    return [{ title: "Cities and municipalities", items: areas }];
+    return [{
+      title: "Cities and municipalities",
+      items: withCityMunicipalityLevels(areas),
+    }];
   }
 
   if (location.data.level === "city" || location.data.level === "municipality") {
@@ -146,7 +164,21 @@ export async function getPSGCChildren(
       "cities-municipalities/" + code + "/barangays" +
       toQuery({ page: 1, limit: 1_000 }),
     );
-    return [{ title: "Barangays", items: barangays }];
+    return [{ title: "Barangays", items: withLevel(barangays, "barangay") }];
+  }
+
+  if (location.data.level === "sub-municipality") {
+    const cityMunicipalityCode = location.ancestry.cityMunicipality?.code;
+    if (!cityMunicipalityCode) return [];
+    const barangays = await fetchAreaList(
+      "barangays" + toQuery({
+        cityMunicipality: cityMunicipalityCode,
+        subMunicipality: location.data.code,
+        page: 1,
+        limit: 1_000,
+      }),
+    );
+    return [{ title: "Barangays", items: withLevel(barangays, "barangay") }];
   }
 
   return [];
