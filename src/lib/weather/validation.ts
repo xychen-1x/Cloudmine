@@ -26,60 +26,15 @@ function isWeatherCode(value: unknown): value is number | null {
   );
 }
 
-function hasValidCalendarDateTime(
-  year: number,
-  month: number,
-  day: number,
-  hour = 0,
-  minute = 0,
-  second = 0,
-): boolean {
-  if (
-    year < 1 || year > 9999 ||
-    month < 1 || month > 12 ||
-    day < 1 || day > 31 ||
-    hour < 0 || hour > 23 ||
-    minute < 0 || minute > 59 ||
-    second < 0 || second > 59
-  ) return false;
-
-  const date = new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  date.setUTCHours(hour, minute, second, 0);
-  return date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day &&
-    date.getUTCHours() === hour &&
-    date.getUTCMinutes() === minute &&
-    date.getUTCSeconds() === second;
+function isUnixTimestamp(value: unknown): value is number {
+  return Number.isSafeInteger(value) && typeof value === "number" && value >= 0;
 }
 
-function isLocalDateTime(value: unknown): value is string {
-  if (typeof value !== "string") return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
-  if (!match) return false;
-  return hasValidCalendarDateTime(
-    Number(match[1]),
-    Number(match[2]),
-    Number(match[3]),
-    Number(match[4]),
-    Number(match[5]),
-    Number(match[6] ?? "0"),
-  );
+function isDayFlag(value: unknown): value is number | null {
+  return value === null || value === 0 || value === 1;
 }
 
-function isLocalDate(value: unknown): value is string {
-  if (typeof value !== "string") return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  return hasValidCalendarDateTime(
-    Number(match[1]),
-    Number(match[2]),
-    Number(match[3]),
-  );
-}
-
-function isStrictlyIncreasing(values: string[]): boolean {
+function isStrictlyIncreasing(values: number[]): boolean {
   return values.every((value, index) => index === 0 || values[index - 1] < value);
 }
 
@@ -181,12 +136,22 @@ function readCodeArray(
   return value as Array<number | null>;
 }
 
-function readCurrent(
-  source: unknown,
-): CurrentWeather | null {
+function readDayArray(
+  source: JsonObject,
+  key: string,
+  expectedLength: number,
+): Array<number | null> | null {
+  const value = source[key];
+  if (!Array.isArray(value) || value.length !== expectedLength) return null;
+  if (!value.every(isDayFlag)) return null;
+  return value as Array<number | null>;
+}
+
+function readCurrent(source: unknown): CurrentWeather | null {
   if (!isObject(source)) return null;
   if (
-    !isLocalDateTime(source.time) ||
+    !isUnixTimestamp(source.time) ||
+    !isDayFlag(source.is_day) ||
     !isNullableNumber(source.temperature_2m) ||
     !isNullableNumber(source.apparent_temperature) ||
     !isNullableNumber(source.relative_humidity_2m) ||
@@ -199,6 +164,7 @@ function readCurrent(
 
   return {
     time: source.time,
+    isDay: source.is_day === null ? null : source.is_day === 1,
     temperatureC: source.temperature_2m,
     apparentTemperatureC: source.apparent_temperature,
     relativeHumidityPercent: source.relative_humidity_2m,
@@ -206,23 +172,50 @@ function readCurrent(
   };
 }
 
+function toLocationDate(timestamp: number, utcOffsetSeconds: number): string {
+  const localBoundary = new Date((timestamp + utcOffsetSeconds) * 1_000);
+  const year = localBoundary.getUTCFullYear();
+  const month = String(localBoundary.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(localBoundary.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function parseForecastResponse(
   payload: unknown,
   fallbackTimezone: string,
+  nowEpochSeconds = Math.floor(Date.now() / 1_000),
 ): WeatherForecastData | null {
-  if (!isObject(payload) || !isObject(payload.hourly) || !isObject(payload.daily)) {
+  if (
+    !isObject(payload) ||
+    !isObject(payload.hourly) ||
+    !isObject(payload.daily) ||
+    !isTimeZone(payload.timezone) ||
+    !isTimeZone(fallbackTimezone) ||
+    !Number.isInteger(payload.utc_offset_seconds) ||
+    typeof payload.utc_offset_seconds !== "number" ||
+    payload.utc_offset_seconds < -50_400 ||
+    payload.utc_offset_seconds > 50_400
+  ) {
     return null;
   }
 
+  const utcOffsetSeconds = payload.utc_offset_seconds;
   const current = readCurrent(payload.current);
   if (!current) return null;
+
+  // This is a plausibility guard for the provider's valid-time field, not the
+  // HTTP response-age policy. It deliberately does not reuse the 90-minute rule.
+  if (
+    current.time < nowEpochSeconds - 24 * 60 * 60 ||
+    current.time > nowEpochSeconds + 3 * 60 * 60
+  ) return null;
 
   const hourlySource = payload.hourly;
   const hourlyTimes = hourlySource.time;
   if (
     !Array.isArray(hourlyTimes) ||
     hourlyTimes.length < 24 ||
-    !hourlyTimes.every(isLocalDateTime) ||
+    !hourlyTimes.every(isUnixTimestamp) ||
     !isStrictlyIncreasing(hourlyTimes)
   ) {
     return null;
@@ -232,10 +225,15 @@ export function parseForecastResponse(
   const hourlyProbabilities = readNumberArray(hourlySource, "precipitation_probability", hourlyTimes.length);
   const hourlyPrecipitation = readNumberArray(hourlySource, "precipitation", hourlyTimes.length);
   const hourlyCodes = readCodeArray(hourlySource, "weather_code", hourlyTimes.length);
+  const hourlyIsDay = readDayArray(hourlySource, "is_day", hourlyTimes.length);
 
-  if (!hourlyTemperatures || !hourlyProbabilities || !hourlyPrecipitation || !hourlyCodes) {
-    return null;
-  }
+  if (
+    !hourlyTemperatures ||
+    !hourlyProbabilities ||
+    !hourlyPrecipitation ||
+    !hourlyCodes ||
+    !hourlyIsDay
+  ) return null;
 
   if (hourlyProbabilities.some((value) => value !== null && (value < 0 || value > 100))) {
     return null;
@@ -251,6 +249,7 @@ export function parseForecastResponse(
       const position = firstFutureHour + index;
       return {
         time,
+        isDay: hourlyIsDay[position] === null ? null : hourlyIsDay[position] === 1,
         temperatureC: hourlyTemperatures[position],
         precipitationProbabilityPercent: hourlyProbabilities[position],
         precipitationMm: hourlyPrecipitation[position],
@@ -263,11 +262,9 @@ export function parseForecastResponse(
   if (
     !Array.isArray(dailyTimes) ||
     dailyTimes.length < 7 ||
-    !dailyTimes.every(isLocalDate) ||
+    !dailyTimes.every(isUnixTimestamp) ||
     !isStrictlyIncreasing(dailyTimes)
-  ) {
-    return null;
-  }
+  ) return null;
 
   const dailyMax = readNumberArray(dailySource, "temperature_2m_max", dailyTimes.length);
   const dailyMin = readNumberArray(dailySource, "temperature_2m_min", dailyTimes.length);
@@ -277,26 +274,27 @@ export function parseForecastResponse(
   if (!dailyMax || !dailyMin || !dailyProbability || !dailyCodes) return null;
   if (dailyProbability.some((value) => value !== null && (value < 0 || value > 100))) return null;
 
-  const daily: DailyWeather[] = dailyTimes.slice(0, 7).map((date, index) => ({
-    date,
+  const daily: DailyWeather[] = dailyTimes.slice(0, 7).map((timestamp, index) => ({
+    date: toLocationDate(timestamp, utcOffsetSeconds),
     minTemperatureC: dailyMin[index],
     maxTemperatureC: dailyMax[index],
     weatherCode: dailyCodes[index],
     precipitationProbabilityPercent: dailyProbability[index],
   }));
 
+  if (new Set(daily.map((day) => day.date)).size !== daily.length) return null;
+
   for (const day of daily) {
     if (
       day.minTemperatureC !== null &&
       day.maxTemperatureC !== null &&
       day.minTemperatureC > day.maxTemperatureC
-    ) {
-      return null;
-    }
+    ) return null;
   }
 
   return {
-    timezone: isTimeZone(payload.timezone) ? payload.timezone : fallbackTimezone,
+    // The GeoNames-resolved IANA timezone is the canonical location timezone.
+    timezone: fallbackTimezone,
     current,
     hourly,
     daily,
