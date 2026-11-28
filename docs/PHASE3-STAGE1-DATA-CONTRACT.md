@@ -1,57 +1,88 @@
 # Cloudmine Phase 3 — Stage 1 Data Contract
 
-Status: implementation record for `phase-3/stage-1-data-foundations`.
+Status: implementation record for phase-3/stage-1-data-foundations. Stage 1 remains open until the coordinate source and owner smoke test are complete.
 
-## 1. Canonical location identity
+## 1. Philippine administrative identity and hierarchy
 
-The canonical provider identity is the positive, safe-integer Open-Meteo Geocoding location ID, backed by GeoNames. The route remains `/weather/{id}` for compatibility with existing Phase 2 links. Display name and administrative labels are presentation fields; they are not identity keys.
+The canonical identity for newly searchable Philippine administrative areas is the official 10-digit PSGC code, stored as a string to preserve leading zeroes. Search covers regions, provinces, cities, municipalities, Manila sub-municipalities, and barangays. Results include the full administrative path so same-name barangays are distinguishable.
 
-Each location carries:
-- `id`: positive safe-integer provider location ID.
-- `countryCode`: uppercase ISO 3166-1 alpha-2 country code.
-- `timezone`: valid IANA Time Zone Database identifier.
-- `latitude` / `longitude`: validated WGS84 coordinates used for weather retrieval.
+The baseline release is PSA PSGC 3Q 2026, as of 30 September 2026. PSA reports 18 regions, 82 provinces, 149 cities, 1,493 municipalities, and 42,010 barangays. PSA's website says its published content is licensed CC BY 4.0 unless otherwise stated.
 
-The data type is country-neutral, but production search and resolution remain Philippines-only in this stage. The default parsers enforce `PH`; future callers must opt into country-neutral parsing explicitly. A non-Philippine location must supply a valid IANA timezone. The existing `Asia/Manila` fallback is retained only for Philippine records.
+Primary source: https://psa.gov.ph/classification/psgc
 
-Open-Meteo documents the geocoding ID as unique for each location and identifies the country code as ISO-3166-1 alpha-2. See [Geocoding API](https://open-meteo.com/en/docs/geocoding-api).
+### Directory delivery and known deviation
 
-## 2. Time and timezone contract
+The current implementation queries a read-only third-party mirror of the PSA publication from the server, using its search and hierarchy endpoints. Next.js Data Cache revalidates each upstream request after 24 hours; the browser calls only Cloudmine's own /api/locations endpoint. No country override or worldwide search parameter exists.
 
-- Current and hourly `unixtime` values are UTC instants in seconds. The UI formats them with the canonical location's IANA timezone via `Intl.DateTimeFormat`, allowing the runtime timezone database to apply DST correctly.
-- The Forecast API response timezone must resolve to the same canonical IANA zone as the selected location; mismatches are rejected.
-- Daily `unixtime` values are converted to calendar-date labels by adding the response's `utc_offset_seconds` before reading the UTC year/month/day. Do not format a daily boundary as an ordinary instant.
-- Open-Meteo documents `utc_offset_seconds` as fixed for the response, including across DST transitions. The returned offset is therefore the correct conversion for its daily Unix boundaries; the IANA timezone is used for DST-aware current/hourly display. Tests cover the 2026 Europe/Berlin spring-forward boundary.
+This is a deliberate transitional deviation from the planned bundled local PSGC index. The data source is the PSA publication, but the API host is not the PSA. Its availability and update cadence are external dependencies. Before Stage 1 can close, Cloudmine must either:
+- replace the mirror with a locally bundled, versioned PSGC search index generated and verified from the PSA workbook; or
+- obtain a separate Owner decision accepting the third-party service as a continuing runtime dependency.
 
-References: [Forecast API](https://open-meteo.com/en/docs) and [Open-Meteo API schema](https://github.com/open-meteo/open-meteo/blob/main/openapi/forecast.yml).
+The mirror used for integration validation is documented at https://psgc.billyjamesramos.com/docs. It describes the PSA 3Q 2026 release, 10-digit string codes, parent ancestry, HUC and BARMM special cases, and Manila sub-municipalities. This mirror is not an official PSA API.
 
-## 3. Forecast request and cache identity
+## 2. Routes and compatibility
 
-A single canonical GET URL is built for every forecast request. Query parameters are sorted before fetch. The identity consists of coordinates, canonical timezone, requested weather variables, units, `timeformat=unixtime`, and the seven-day horizon. Provider ID and display names are intentionally excluded because they do not change the forecast payload for the same request inputs.
+- Existing GeoNames routes remain /weather/{GeoNames-ID} and preserve Phase 2 links.
+- New administrative directory routes use /weather/ph/{10-digit-PSGC-code}.
+- The routes are distinct; PSGC codes are never coerced to numbers.
+- Search is restricted to Philippine PSGC records. Worldwide search remains disabled under Owner decisions D-01 and D-02.
 
-Next.js Data Cache remains the shared forecast cache with a 600-second revalidation period. Geocoding retains its 86,400-second revalidation period. The identity test verifies that display-only changes do not create a different forecast URL, while coordinate or timezone changes do.
+## 3. Coordinate provenance and forecast eligibility
 
-The current request contains 14 variables: 5 current, 5 hourly, and 4 daily. Open-Meteo's published pricing example uses fractional call weights above ten variables; for this 14-variable, seven-day, one-location request, **1.4 equivalent calls is a planning estimate**, not a provider-side measurement. The exact number of upstream HTTP requests remains uninstrumented. See [Open-Meteo pricing](https://open-meteo.com/en/pricing).
+PSGC is an administrative naming and code system; it does not itself supply verified forecast coordinates. No coordinate fallback is permitted.
 
-## 4. Freshness semantics (Owner decision D-06)
+The new PSGC location page deliberately withholds forecast values until the selected area has a verified representative coordinate and documented provenance. In particular, no municipality centroid or nearby GeoNames result may be labelled as barangay weather.
 
-The response-age clock remains the HTTP `Date` header, not the weather valid time:
+A future coordinate catalog must record at least:
+- PSGC code and geographic data release;
+- coordinate source and source version;
+- coordinate derivation method (for example, a verified point-on-surface inside a matching barangay polygon);
+- validation that the point lies inside the intended administrative polygon;
+- any geometry gap or unmatched PSGC record.
+
+The 2023 NAMRIA-derived community boundary repository remains a research candidate only. Its documented coverage gaps and stale geometry snapshot prevent treating it as a complete, current source. No boundary or centroid from that repository is shipped in this change.
+
+## 4. Weather source and observation labels
+
+Open-Meteo remains the existing forecast provider for legacy GeoNames routes. Requested coordinates and returned forecast-grid coordinates must be tracked before enabling PSGC-based forecasts. A forecast-grid point is model output, not a station observation.
+
+PAGASA PANaHON's ATMO AI forecast layer is a potential future Philippine-specific source, but Cloudmine will not scrape its map or assume an undocumented public API. PAGASA station observations may be added only through a documented, supported data feed and must identify the station and observation timestamp.
+
+## 5. Time and timezone contract
+
+The dashboard now separates:
+- Local time — the live clock generated from the current browser time and the selected IANA timezone. It is presentation-only.
+- Weather valid at — the Open-Meteo current.time timestamp for the weather value.
+- Response age — derived from the HTTP Date header and governed by Owner decision D-06.
+
+Do not replace current.time with Date.now(). Do not apply a second 90-minute age cutoff to current.time.
+
+## 6. Forecast request and cache identity
+
+A single canonical GET URL is built for every forecast request. Query parameters are sorted before fetch. The identity consists of coordinates, canonical timezone, requested weather variables, units, timeformat=unixtime, and the seven-day horizon. Provider ID and display names are intentionally excluded because they do not change the forecast payload for the same request inputs.
+
+Next.js Data Cache remains the shared forecast cache with a 600-second revalidation period. Legacy geocoding retains its 86,400-second revalidation period.
+
+## 7. Freshness semantics (Owner decision D-06)
+
+The response-age clock remains the HTTP Date header, not the weather valid time:
 - 0–60 minutes: fresh.
 - 61–90 minutes: stale.
 - More than 90 minutes: suppress current conditions.
 - More than six hours: suppress hourly/daily forecasts.
-- Missing, invalid, or substantially future-dated HTTP `Date`: age unknown; hide affected values.
-- `current.time` remains a separately validated valid-time field. It is not subject to a second 90-minute response-age cutoff.
+- Missing, invalid, or substantially future-dated HTTP Date: age unknown; hide affected values.
+- current.time remains a separately validated valid-time field. It is not subject to a second 90-minute response-age cutoff.
 
-## 5. Worldwide-search security gate
+## 8. Worldwide-search security gate
 
-Worldwide search remains **disabled**. The public `/api/locations` endpoint accepts a search string only; it does not accept a country override and calls the Philippines-only geocoding service, which fixes upstream `countryCode=PH`. The default location parser also rejects non-PH results.
+Worldwide search remains disabled. Do not add a country override, global geocoding route, or worldwide search option until global abuse protection is configured and tested, shown suitable for the Hobby project's limits, and separately approved by the Owner. A local in-process cooldown is not global protection.
 
-This preserves the Owner's D-01 Philippines-first choice and D-02 mitigation-first decision. Do not add worldwide routes or enable worldwide search until global abuse protection is actually configured, tested against abuse scenarios, shown to be suitable for the Hobby project's limits, and separately approved by the Owner. A local in-process cooldown is not global protection.
+## 9. Verification requirements before Stage 2
 
-## 6. Verification requirements before Stage 2
-
-- GitHub Actions push workflow runs on `phase-3/stage-1-data-foundations`.
+- GitHub Actions push workflow runs on phase-3/stage-1-data-foundations.
 - Lint, TypeScript, unit tests, Production build, and build-boundary check pass.
-- Preview deployment is READY and its runtime behavior is checked without promoting it to Production.
-- `main` remains unchanged; no PR merge, Production deployment, or Vercel settings change is included in Stage 1.
+- The PSA data release and hierarchy edge cases are checked against the primary source.
+- Coordinate source is verified, or unsupported coordinates are explicitly withheld.
+- Preview deployment is READY and runtime behavior is checked without promoting it to Production.
+- Owner smoke test is complete.
+- main remains unchanged; no PR merge, Production deployment, or Vercel settings change is included in Stage 1.

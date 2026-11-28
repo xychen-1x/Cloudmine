@@ -1,38 +1,37 @@
 "use client";
 
+import "@/app/psgc.css";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { LocationSearchItem } from "@/lib/weather/types";
+import { isPSGCSearchResult, type PSGCSearchResult } from "@/lib/psgc/types";
 
 type SearchResponse = {
   locations?: unknown;
   error?: unknown;
 };
 
-function isLocationSearchItem(value: unknown): value is LocationSearchItem {
-  if (!value || typeof value !== "object") return false;
-  const location = value as Record<string, unknown>;
-  return (
-    Number.isSafeInteger(location.id) &&
-    typeof location.name === "string" &&
-    (location.admin1 === null || typeof location.admin1 === "string") &&
-    typeof location.country === "string" &&
-    location.countryCode === "PH" &&
-    typeof location.timezone === "string"
-  );
+function levelLabel(level: string): string {
+  switch (level) {
+    case "region": return "Region";
+    case "province": return "Province";
+    case "city": return "City";
+    case "municipality": return "Municipality";
+    case "sub-municipality": return "Sub-municipality";
+    case "barangay": return "Barangay";
+    default: return "Philippine location";
+  }
 }
 
 export function LocationSearch() {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [locations, setLocations] = useState<LocationSearchItem[]>([]);
+  const [locations, setLocations] = useState<PSGCSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const normalized = query.trim();
-
     if (normalized.length < 2) return;
 
     const controller = new AbortController();
@@ -43,7 +42,7 @@ export function LocationSearch() {
 
       try {
         const response = await fetch(
-          `/api/locations?q=${encodeURIComponent(normalized)}`,
+          "/api/locations?q=" + encodeURIComponent(normalized),
           { signal: controller.signal },
         );
 
@@ -54,16 +53,14 @@ export function LocationSearch() {
           throw new Error(
             typeof payload.error === "string"
               ? payload.error
-              : "Location search is temporarily unavailable.",
+              : "Philippine location search is temporarily unavailable.",
           );
         }
-
         if (!Array.isArray(payload.locations)) {
           throw new Error("The location search returned an invalid response.");
         }
 
-        const valid = payload.locations.filter(isLocationSearchItem);
-        setLocations(valid.slice(0, 8));
+        setLocations(payload.locations.filter(isPSGCSearchResult).slice(0, 12));
         setOpen(true);
       } catch (caught) {
         if (controller.signal.aborted) return;
@@ -72,12 +69,12 @@ export function LocationSearch() {
         setError(
           caught instanceof Error
             ? caught.message
-            : "Location search is temporarily unavailable.",
+            : "Philippine location search is temporarily unavailable.",
         );
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
-    }, 250);
+    }, 300);
 
     return () => {
       window.clearTimeout(timeout);
@@ -85,10 +82,10 @@ export function LocationSearch() {
     };
   }, [query]);
 
-  function selectLocation(location: LocationSearchItem) {
+  function selectLocation(location: PSGCSearchResult) {
     setOpen(false);
     setQuery("");
-    router.push(`/weather/${location.id}`);
+    router.push("/weather/ph/" + encodeURIComponent(location.code));
   }
 
   const showResults = open && query.trim().length >= 2;
@@ -96,7 +93,7 @@ export function LocationSearch() {
   return (
     <div className="location-search">
       <label className="sr-only" htmlFor="location-search-input">
-        Search Philippine cities and towns
+        Search Philippine regions, provinces, cities, municipalities, and barangays
       </label>
       <div className="search-field">
         <span className="search-symbol" aria-hidden="true">⌕</span>
@@ -115,7 +112,7 @@ export function LocationSearch() {
           onFocus={() => {
             if (query.trim().length >= 2) setOpen(true);
           }}
-          placeholder="Search a city or town in the Philippines"
+          placeholder="Search any Philippine place, down to barangay"
           autoComplete="off"
           maxLength={80}
           aria-autocomplete="list"
@@ -130,11 +127,11 @@ export function LocationSearch() {
           id="location-search-options"
           className="search-results"
           role="listbox"
-          aria-label="Philippine locations"
+          aria-label="Philippine places"
         >
           {error ? <p className="search-message" role="status">{error}</p> : null}
           {!error && !loading && locations.length === 0 ? (
-            <p className="search-message" role="status">No matching Philippine locations found.</p>
+            <p className="search-message" role="status">No matching Philippine places found.</p>
           ) : null}
           {locations.map((location) => (
             <button
@@ -142,13 +139,14 @@ export function LocationSearch() {
               type="button"
               role="option"
               aria-selected="false"
-              key={location.id}
+              key={location.code}
               onClick={() => selectLocation(location)}
             >
-              <span className="search-option-name">{location.name}</span>
-              <span className="search-option-place">
-                {[location.admin1, location.country].filter(Boolean).join(", ")}
+              <span className="search-option-name">
+                {location.name}
+                <span className="search-option-level">{levelLabel(location.level)}</span>
               </span>
+              <span className="search-option-place">{location.fullName}</span>
             </button>
           ))}
         </div>

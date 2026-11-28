@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { LocalTimeClock } from "@/components/LocalTimeClock";
 import { getResponseAgeState, getResponseAgeMinutes } from "@/lib/weather/freshness";
 import { describeWeatherCode } from "@/lib/weather/weather-codes";
 import { formatUnixTimeInTimeZone } from "@/lib/weather/time";
@@ -11,6 +11,7 @@ import type {
   LocationSearchItem,
   WeatherForecast,
 } from "@/lib/weather/types";
+import { useEffect, useState } from "react";
 
 type Props = {
   location: LocationSearchItem;
@@ -20,7 +21,7 @@ type Props = {
 };
 
 function formatTemperature(value: number | null): string {
-  return value === null ? "—" : `${Math.round(value)}°`;
+  return value === null ? "—" : String(Math.round(value)) + "°";
 }
 
 function formatTime(value: number, timezone: string): string {
@@ -40,12 +41,12 @@ function formatDay(value: string): string {
 }
 
 function precipitationLabel(value: number | null): string {
-  return value === null ? "—" : `${Math.round(value)}%`;
+  return value === null ? "—" : String(Math.round(value)) + "%";
 }
 
 function responseAgeCopy(state: ReturnType<typeof getResponseAgeState>, age: number | null): string {
-  if (state === "fresh") return age === null ? "Response time unavailable" : `Open-Meteo response received ${age} min ago`;
-  if (state === "stale") return age === null ? "Response time unavailable" : `Open-Meteo response is aging · ${age} min old`;
+  if (state === "fresh") return age === null ? "Response time unavailable" : "Open-Meteo response received " + age + " min ago";
+  if (state === "stale") return age === null ? "Response time unavailable" : "Open-Meteo response is aging · " + age + " min old";
   if (state === "expired") return "Open-Meteo response is older than 90 minutes";
   return "Open-Meteo response timestamp could not be verified";
 }
@@ -59,7 +60,7 @@ function HourCard({ item, timezone }: { item: HourlyWeather; timezone: string })
       <p className="hour-temp">{formatTemperature(item.temperatureC)}</p>
       <p className="hour-rain">☔ {precipitationLabel(item.precipitationProbabilityPercent)} chance</p>
       <p className="hour-precipitation">
-        {item.precipitationMm === null ? "— mm" : `${item.precipitationMm.toFixed(1)} mm`}
+        {item.precipitationMm === null ? "— mm" : item.precipitationMm.toFixed(1) + " mm"}
       </p>
     </article>
   );
@@ -120,8 +121,9 @@ export function WeatherDashboard({
         <p className="location-subtitle">
           {[location.admin1, location.country].filter(Boolean).join(", ")}
           <span className="location-dot">·</span>
-          {forecast?.timezone ?? location.timezone}
+          {timezone}
         </p>
+        <LocalTimeClock timezone={timezone} />
       </section>
 
       {!forecast ? (
@@ -132,10 +134,12 @@ export function WeatherDashboard({
         </section>
       ) : (
         <>
-          <section className={`freshness-banner freshness-${responseAgeState}`} aria-live="polite">
+          <section className={"freshness-banner freshness-" + responseAgeState} aria-live="polite">
             <span className="freshness-dot" aria-hidden="true" />
             <span>{responseAgeCopy(responseAgeState, ageMinutes)}</span>
-            <span className="freshness-time">Valid time: {formatTime(forecast.current.time, timezone)}</span>
+            <span className="freshness-time">
+              Weather valid at: {formatTime(forecast.current.time, timezone)}
+            </span>
           </section>
 
           {!currentCanBePresented ? (
@@ -168,12 +172,12 @@ export function WeatherDashboard({
                   <strong>
                     {forecast.current.relativeHumidityPercent === null
                       ? "—"
-                      : `${Math.round(forecast.current.relativeHumidityPercent)}%`}
+                      : String(Math.round(forecast.current.relativeHumidityPercent)) + "%"}
                   </strong>
                 </div>
                 <div className="detail-tile">
                   <span className="detail-symbol" aria-hidden="true">🕒</span>
-                  <span className="detail-label">Valid time</span>
+                  <span className="detail-label">Weather valid at</span>
                   <strong>{formatTime(forecast.current.time, timezone)}</strong>
                 </div>
               </div>

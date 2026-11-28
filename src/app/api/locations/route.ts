@@ -1,21 +1,13 @@
-import { searchPhilippineLocations } from "@/lib/weather/geocoding";
+import { PSGCServiceError, searchPSGCLocations } from "@/lib/psgc/client";
 
 const PRIVATE_NO_STORE = {
   "Cache-Control": "private, no-store",
 };
 
-function jsonError(message: string, status: number, retryAfterSeconds?: number): Response {
+function jsonError(message: string, status: number): Response {
   return Response.json(
     { error: message },
-    {
-      status,
-      headers: {
-        ...PRIVATE_NO_STORE,
-        ...(retryAfterSeconds === undefined
-          ? {}
-          : { "Retry-After": String(retryAfterSeconds) }),
-      },
-    },
+    { status, headers: PRIVATE_NO_STORE },
   );
 }
 
@@ -27,22 +19,24 @@ export async function GET(request: Request): Promise<Response> {
     query.length > 80 ||
     /[^\p{L}\p{M}\p{N}\s.'’()/-]/u.test(query)
   ) {
-    return jsonError("Enter a location name between 2 and 80 characters.", 400);
+    return jsonError("Enter a Philippine place name between 2 and 80 characters.", 400);
   }
 
-  const result = await searchPhilippineLocations(query);
-  if (!result.ok) {
-    if (result.error.code === "rate_limited") {
-      return jsonError(result.error.message, 429, result.error.retryAfterSeconds ?? 60);
-    }
-    if (result.error.code === "timeout") {
-      return jsonError(result.error.message, 504);
-    }
-    return jsonError(result.error.message, 502);
+  try {
+    const locations = await searchPSGCLocations(query);
+    return Response.json(
+      { locations },
+      { headers: PRIVATE_NO_STORE },
+    );
+  } catch (error) {
+    const serviceError = error instanceof PSGCServiceError ? error : null;
+    const status = serviceError?.status === 404 ? 404
+      : serviceError?.status === 429 ? 429
+      : serviceError?.status === 504 ? 504
+      : 502;
+    return jsonError(
+      serviceError?.message ?? "Philippine location search is temporarily unavailable.",
+      status,
+    );
   }
-
-  return Response.json(
-    { locations: result.value },
-    { headers: PRIVATE_NO_STORE },
-  );
 }
