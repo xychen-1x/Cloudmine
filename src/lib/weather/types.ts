@@ -31,7 +31,8 @@ export type ResolvedLocation = LocationSearchItem & {
 };
 
 export type CurrentWeather = {
-  time: string;
+  time: number;
+  isDay: boolean | null;
   temperatureC: number | null;
   apparentTemperatureC: number | null;
   relativeHumidityPercent: number | null;
@@ -39,7 +40,8 @@ export type CurrentWeather = {
 };
 
 export type HourlyWeather = {
-  time: string;
+  time: number;
+  isDay: boolean | null;
   temperatureC: number | null;
   precipitationProbabilityPercent: number | null;
   precipitationMm: number | null;
