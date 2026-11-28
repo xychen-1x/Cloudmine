@@ -5,7 +5,7 @@ import { parseForecastResponse } from "./validation";
 import type { ResolvedLocation, WeatherResult, WeatherForecast } from "./types";
 
 export const FORECAST_REVALIDATE_SECONDS = 600;
-export const FORECAST_EQUIVALENT_CALL_WEIGHT = 1.2;
+export const FORECAST_VARIABLE_COUNT = 14;
 
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -15,6 +15,7 @@ const CURRENT_VARIABLES = [
   "apparent_temperature",
   "relative_humidity_2m",
   "weather_code",
+  "is_day",
 ] as const;
 
 const HOURLY_VARIABLES = [
@@ -22,6 +23,7 @@ const HOURLY_VARIABLES = [
   "precipitation_probability",
   "precipitation",
   "weather_code",
+  "is_day",
 ] as const;
 
 const DAILY_VARIABLES = [
@@ -54,7 +56,8 @@ function buildForecastUrl(location: ResolvedLocation): URL {
   url.searchParams.set("daily", DAILY_VARIABLES.join(","));
   url.searchParams.set("temperature_unit", "celsius");
   url.searchParams.set("precipitation_unit", "mm");
-  url.searchParams.set("timezone", "auto");
+  url.searchParams.set("timezone", location.timezone);
+  url.searchParams.set("timeformat", "unixtime");
   url.searchParams.set("forecast_days", "7");
   return url;
 }
