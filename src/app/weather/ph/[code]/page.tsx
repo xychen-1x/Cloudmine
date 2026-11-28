@@ -31,6 +31,7 @@ function formatLevel(level: string): string {
   switch (level) {
     case "region": return "Region";
     case "province": return "Province";
+    case "special-geographic-area": return "Special Geographic Area";
     case "city": return "City";
     case "municipality": return "Municipality";
     case "sub-municipality": return "Sub-municipality";
@@ -135,19 +136,17 @@ export default async function PhilippineLocationPage({
 
         <footer className="weather-footer">
           <p>
-            Administrative names and codes:{" "}
+            Local PSGC directory: PSA 3Q 2026, as of 30 September 2026. Source:
+            {" "}
             <a
               href="https://psa.gov.ph/classification/psgc"
               target="_blank"
               rel="noreferrer"
             >
-              Philippine Statistics Authority PSGC
-            </a>{" "}
-            · 3Q 2026 release.
+              Philippine Statistics Authority
+            </a>.
           </p>
-          <p>
-            Search directory is a cached third-party mirror of the PSA publication. It is not the official PSA API.
-          </p>
+          <p>PSA is credited as the source of administrative names and codes.</p>
         </footer>
       </main>
     </>

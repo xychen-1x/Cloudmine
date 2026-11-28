@@ -1,6 +1,7 @@
 export const PSGC_LEVELS = [
   "region",
   "province",
+  "special-geographic-area",
   "city",
   "municipality",
   "sub-municipality",
@@ -19,6 +20,7 @@ export type PSGCParent = {
 export type PSGCAncestry = {
   region?: PSGCParent | null;
   province?: PSGCParent | null;
+  specialGeographicArea?: PSGCParent | null;
   cityMunicipality?: PSGCParent | null;
   subMunicipality?: PSGCParent | null;
 };
@@ -73,7 +75,12 @@ function isPSGCAncestry(value: unknown, regionRequired: boolean): value is PSGCA
   if (regionRequired && !isPSGCParent(region)) return false;
   if (region !== null && region !== undefined && !isPSGCParent(region)) return false;
 
-  return ["province", "cityMunicipality", "subMunicipality"].every((key) => {
+  return [
+    "province",
+    "specialGeographicArea",
+    "cityMunicipality",
+    "subMunicipality",
+  ].every((key) => {
     const parent = ancestry[key];
     return parent === null || parent === undefined || isPSGCParent(parent);
   });

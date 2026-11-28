@@ -14,6 +14,7 @@ function levelLabel(level: string): string {
   switch (level) {
     case "region": return "Region";
     case "province": return "Province";
+    case "special-geographic-area": return "Special Geographic Area";
     case "city": return "City";
     case "municipality": return "Municipality";
     case "sub-municipality": return "Sub-municipality";

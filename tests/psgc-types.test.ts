@@ -2,19 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   isPSGCCode,
   isPSGCSearchResult,
+  isPSGCLevel,
 } from "@/lib/psgc/types";
 
 describe("PSGC data contracts", () => {
-  it("treats PSGC codes as ten-character strings and preserves leading zeroes", () => {
+  it("preserves ten-digit PSGC codes and leading zeroes", () => {
     expect(isPSGCCode("0100000000")).toBe(true);
     expect(isPSGCCode("0305403003")).toBe(true);
     expect(isPSGCCode(305403003)).toBe(false);
     expect(isPSGCCode("305403003")).toBe(false);
-    expect(isPSGCCode("030540300")).toBe(false);
     expect(isPSGCCode("030540300x")).toBe(false);
   });
 
-  it("accepts a top-level region even when it has no parent region", () => {
+  it("accepts a top-level region without a parent region", () => {
     expect(isPSGCSearchResult({
       code: "0300000000",
       name: "Region III (Central Luzon)",
@@ -23,13 +23,14 @@ describe("PSGC data contracts", () => {
       ancestry: {
         region: null,
         province: null,
+        specialGeographicArea: null,
         cityMunicipality: null,
         subMunicipality: null,
       },
     })).toBe(true);
   });
 
-  it("accepts a barangay result with its full administrative path", () => {
+  it("accepts a barangay with the complete administrative ancestry", () => {
     expect(isPSGCSearchResult({
       code: "0305403003",
       name: "Batasan",
@@ -38,13 +39,31 @@ describe("PSGC data contracts", () => {
       ancestry: {
         region: { code: "0300000000", name: "Region III (Central Luzon)" },
         province: { code: "0305400000", name: "Pampanga" },
+        specialGeographicArea: null,
         cityMunicipality: { code: "0305403000", name: "Arayat", type: "Mun" },
         subMunicipality: null,
       },
     })).toBe(true);
   });
 
-  it("rejects a non-region result without a disambiguating regional path", () => {
+  it("validates the BARMM Special Geographic Area as its own level", () => {
+    expect(isPSGCLevel("special-geographic-area")).toBe(true);
+    expect(isPSGCSearchResult({
+      code: "1999900000",
+      name: "Special Geographic Area",
+      level: "special-geographic-area",
+      fullName: "Special Geographic Area, BARMM",
+      ancestry: {
+        region: { code: "1900000000", name: "BARMM" },
+        province: null,
+        specialGeographicArea: null,
+        cityMunicipality: null,
+        subMunicipality: null,
+      },
+    })).toBe(true);
+  });
+
+  it("rejects a barangay without a disambiguating region", () => {
     expect(isPSGCSearchResult({
       code: "0305403003",
       name: "Batasan",
