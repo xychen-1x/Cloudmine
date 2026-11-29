@@ -33,7 +33,7 @@ export default function HomePage() {
           <div className={styles.atmosphereHorizon} />
           <span className={styles.atmosphereSparkleOne}>✦</span>
           <span className={styles.atmosphereSparkleTwo}>✧</span>
-          <span className={styles.atmosphereCaption}>A CLEARER VIEW OF WHAT'S AHEAD</span>
+          <span className={styles.atmosphereCaption}>A CLEARER VIEW OF THE DAY AHEAD</span>
         </div>
       </section>
 
