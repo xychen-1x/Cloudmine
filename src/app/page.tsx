@@ -1,17 +1,8 @@
-import Link from "next/link";
 import { LocationSearch } from "@/components/LocationSearch";
 
 export default function HomePage() {
   return (
     <main className="home-page">
-      <header className="home-topbar">
-        <Link className="brand" href="/" aria-label="Weathercast home">
-          <span className="brand-mark" aria-hidden="true">W</span>
-          <span>weathercast</span>
-        </Link>
-        <span className="region-pill">MADE FOR THE PHILIPPINES</span>
-      </header>
-
       <section className="home-hero">
         <div className="hero-copy">
           <p className="eyebrow">WEATHER, MADE CLEARER</p>
@@ -32,7 +23,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="feature-row" aria-label="Weathercast features">
+      <section className="feature-row" aria-label="Cloudmine features">
         <article className="feature-item">
           <span className="feature-icon" aria-hidden="true">◷</span>
           <div><h2>Right now</h2><p>Temperature, feels-like and humidity.</p></div>
@@ -48,7 +39,7 @@ export default function HomePage() {
       </section>
 
       <footer className="home-footer">
-        <span>Weathercast · Philippines-first · Non-commercial · Ad-free</span>
+        <span>Cloudmine · Philippines-first · Non-commercial · Ad-free</span>
         <span>Weather data by Open-Meteo · Location data based on GeoNames</span>
       </footer>
     </main>
