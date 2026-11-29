@@ -352,8 +352,8 @@ export async function searchPSGCLocations(query: string): Promise<PSGCSearchResu
     const name = normalizeSearchText(result.name);
     // Let common queries such as "Manila" match formal names like "City of Manila"
     // without losing the official display name returned to the user.
-    const searchableName = name.replace(/^city of\\s+/, "");
-    const searchableQuery = normalized.replace(/^city of\\s+/, "");
+    const searchableName = name.replace(/^city of\s+/, "");
+    const searchableQuery = normalized.replace(/^city of\s+/, "");
     const fullName = normalizeSearchText(result.fullName);
     let rank = -1;
 
