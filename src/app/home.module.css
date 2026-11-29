@@ -536,3 +536,24 @@
     transform: none;
   }
 }
+
+
+/* Keep the Home search suggestions visible beyond the atmospheric hero bounds. */
+.hero {
+  overflow: visible;
+  z-index: 4;
+}
+
+.hero::before {
+  border-radius: inherit;
+}
+
+.atmosphere {
+  border-radius: 0 29px 29px 0;
+}
+
+@media (max-width: 760px) {
+  .atmosphere {
+    border-radius: 0 0 23px 23px;
+  }
+}

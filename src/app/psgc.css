@@ -91,3 +91,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+.search-option[aria-selected="true"] {
+  background: rgba(140, 228, 227, .09);
+}

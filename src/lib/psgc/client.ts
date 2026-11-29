@@ -350,12 +350,16 @@ export async function searchPSGCLocations(query: string): Promise<PSGCSearchResu
   const matches: Array<{ result: PSGCSearchResult; rank: number; name: string }> = [];
   for (const result of SEARCH_INDEX) {
     const name = normalizeSearchText(result.name);
+    // Let common queries such as "Manila" match formal names like "City of Manila"
+    // without losing the official display name returned to the user.
+    const searchableName = name.replace(/^city of\\s+/, "");
+    const searchableQuery = normalized.replace(/^city of\\s+/, "");
     const fullName = normalizeSearchText(result.fullName);
     let rank = -1;
 
-    if (name === normalized) rank = 0;
-    else if (name.startsWith(normalized)) rank = 1;
-    else if (name.includes(normalized)) rank = 2;
+    if (searchableName === searchableQuery) rank = 0;
+    else if (searchableName.startsWith(searchableQuery)) rank = 1;
+    else if (searchableName.includes(searchableQuery)) rank = 2;
     else if (fullName.includes(normalized)) rank = 3;
 
     if (rank >= 0) matches.push({ result, rank, name });

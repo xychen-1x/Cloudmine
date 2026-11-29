@@ -1,7 +1,7 @@
 "use client";
 
 import "@/app/psgc.css";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isPSGCSearchResult, type PSGCSearchResult } from "@/lib/psgc/types";
 
@@ -25,11 +25,15 @@ function levelLabel(level: string): string {
 
 export function LocationSearch() {
   const router = useRouter();
+  const inputId = useId();
+  const listboxId = useId();
   const [query, setQuery] = useState("");
   const [locations, setLocations] = useState<PSGCSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
 
   useEffect(() => {
     const normalized = query.trim();
@@ -40,6 +44,9 @@ export function LocationSearch() {
       setLoading(true);
       setError("");
       setLocations([]);
+      setHasSearched(false);
+      setActiveIndex(-1);
+      setOpen(true);
 
       try {
         const response = await fetch(
@@ -62,10 +69,12 @@ export function LocationSearch() {
         }
 
         setLocations(payload.locations.filter(isPSGCSearchResult).slice(0, 12));
+        setHasSearched(true);
         setOpen(true);
       } catch (caught) {
         if (controller.signal.aborted) return;
         setLocations([]);
+        setHasSearched(true);
         setOpen(true);
         setError(
           caught instanceof Error
@@ -86,20 +95,53 @@ export function LocationSearch() {
   function selectLocation(location: PSGCSearchResult) {
     setOpen(false);
     setQuery("");
+    setLocations([]);
+    setError("");
+    setHasSearched(false);
+    setActiveIndex(-1);
     router.push("/weather/ph/" + encodeURIComponent(location.code));
   }
 
+  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape" && showPopup) {
+      event.preventDefault();
+      setOpen(false);
+      setActiveIndex(-1);
+      return;
+    }
+
+    if (locations.length === 0 || !showPopup) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActiveIndex((current) =>
+        current < 0 ? 0 : (current + 1) % locations.length,
+      );
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((current) =>
+        current < 0 ? locations.length - 1 : (current - 1 + locations.length) % locations.length,
+      );
+    } else if (event.key === "Enter" && activeIndex >= 0) {
+      event.preventDefault();
+      const selected = locations[activeIndex];
+      if (selected) selectLocation(selected);
+    }
+  }
+
   const showResults = open && query.trim().length >= 2;
+  const showPopup = showResults && (loading || error.length > 0 || hasSearched);
+  const hasOptions = showPopup && !loading && !error && locations.length > 0;
 
   return (
     <div className="location-search">
-      <label className="sr-only" htmlFor="location-search-input">
+      <label className="sr-only" htmlFor={inputId}>
         Search Philippine regions, provinces, cities, municipalities, and barangays
       </label>
       <div className="search-field">
         <span className="search-symbol" aria-hidden="true">⌕</span>
         <input
-          id="location-search-input"
+          id={inputId}
           type="search"
           role="combobox"
           value={query}
@@ -107,49 +149,70 @@ export function LocationSearch() {
             setQuery(event.target.value);
             setLocations([]);
             setError("");
+            setHasSearched(false);
+            setActiveIndex(-1);
             setOpen(false);
             setLoading(false);
           }}
           onFocus={() => {
             if (query.trim().length >= 2) setOpen(true);
           }}
+          onClick={() => {
+            if (query.trim().length >= 2) setOpen(true);
+          }}
+          onKeyDown={handleKeyDown}
           placeholder="Search any Philippine place, down to barangay"
           autoComplete="off"
           maxLength={80}
           aria-autocomplete="list"
-          aria-controls="location-search-options"
-          aria-expanded={showResults}
+          aria-controls={hasOptions ? listboxId : undefined}
+          aria-activedescendant={
+            hasOptions && activeIndex >= 0
+              ? `${listboxId}-option-${activeIndex}`
+              : undefined
+          }
+          aria-expanded={showPopup}
+          aria-busy={loading}
         />
-        {loading ? <span className="search-state">Searching…</span> : null}
+        {loading ? <span className="search-state" aria-hidden="true">Searching…</span> : null}
       </div>
 
-      {showResults && (locations.length > 0 || error || loading) ? (
-        <div
-          id="location-search-options"
-          className="search-results"
-          role="listbox"
-          aria-label="Philippine places"
-        >
-          {error ? <p className="search-message" role="status">{error}</p> : null}
-          {!error && !loading && locations.length === 0 ? (
+      {showPopup ? (
+        <div className="search-results">
+          {loading ? (
+            <p className="search-message" role="status">Searching Philippine places…</p>
+          ) : error ? (
+            <p className="search-message" role="status">{error}</p>
+          ) : locations.length === 0 && hasSearched ? (
             <p className="search-message" role="status">No matching Philippine places found.</p>
           ) : null}
-          {locations.map((location) => (
-            <button
-              className="search-option"
-              type="button"
-              role="option"
-              aria-selected="false"
-              key={location.code}
-              onClick={() => selectLocation(location)}
+
+          {hasOptions ? (
+            <div
+              id={listboxId}
+              role="listbox"
+              aria-label="Matching Philippine places"
             >
-              <span className="search-option-name">
-                {location.name}
-                <span className="search-option-level">{levelLabel(location.level)}</span>
-              </span>
-              <span className="search-option-place">{location.fullName}</span>
-            </button>
-          ))}
+              {locations.map((location, index) => (
+                <div
+                  id={`${listboxId}-option-${index}`}
+                  className="search-option"
+                  role="option"
+                  aria-selected={activeIndex === index}
+                  key={location.code}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => selectLocation(location)}
+                >
+                  <span className="search-option-name">
+                    {location.name}
+                    <span className="search-option-level">{levelLabel(location.level)}</span>
+                  </span>
+                  <span className="search-option-place">{location.fullName}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

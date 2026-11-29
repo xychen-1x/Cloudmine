@@ -47,6 +47,22 @@ describe("locally bundled PSGC Q3 2026 directory", () => {
     expect(barangay?.ancestry.cityMunicipality?.code).toBe("0304909000");
   });
 
+  it("ranks the formal City of Manila for the common Manila query", async () => {
+    const commonNameResults = await searchPSGCLocations("Manila");
+    expect(commonNameResults[0]).toMatchObject({
+      code: "1380600000",
+      name: "City of Manila",
+      level: "city",
+    });
+
+    const formalNameResults = await searchPSGCLocations("City of Manila");
+    expect(formalNameResults[0]).toMatchObject({
+      code: "1380600000",
+      name: "City of Manila",
+      level: "city",
+    });
+  });
+
   it("exposes all 14 Manila sub-municipalities before barangay drill-down", async () => {
     const manila = await getPSGCLocation("1380600000");
     const sections = await getPSGCChildren(manila);

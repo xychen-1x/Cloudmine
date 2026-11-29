@@ -116,7 +116,7 @@ function HourCard({ item, timezone }: { item: HourlyWeather; timezone: string })
       <p className={styles.hourTime}>{formatTime(item.time, timezone)}</p>
       <WeatherIcon code={item.weatherCode} />
       <p className={styles.hourTemperature}>{formatTemperature(item.temperatureC)}</p>
-      <p className={styles.hourRain}>{precipitationLabel(item.precipitationProbabilityPercent)} rain</p>
+      <p className={styles.hourRain}>{precipitationLabel(item.precipitationProbabilityPercent)} precip.</p>
       <p className={styles.hourDescription}>{weather.label}</p>
     </article>
   );
@@ -131,7 +131,7 @@ function DayRow({ item }: { item: DailyWeather }) {
         <WeatherIcon code={item.weatherCode} />
         <span>{weather.label}</span>
       </span>
-      <span className={styles.dayRain}>{precipitationLabel(item.precipitationProbabilityPercent)}</span>
+      <span className={styles.dayRain}>{precipitationLabel(item.precipitationProbabilityPercent)} precip.</span>
       <span className={styles.dayTemperatures}>
         <strong>{formatTemperature(item.maxTemperatureC)}</strong>
         <span>{formatTemperature(item.minTemperatureC)}</span>
@@ -250,7 +250,7 @@ export function WeatherDashboard({
                     <p className={styles.eyebrow}>HOUR BY HOUR</p>
                     <h3 id="hourly-title">The next 24 hours</h3>
                   </div>
-                  <span className={styles.sectionMeta}>LOCAL TIME · RAIN CHANCE</span>
+                  <span className={styles.sectionMeta}>LOCAL TIME · PRECIPITATION CHANCE</span>
                 </div>
                 {forecast.hourly.length > 0 ? (
                   <div className={styles.hourlyTrack}>
