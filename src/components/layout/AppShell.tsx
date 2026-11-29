@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { LocationSearch } from "@/components/LocationSearch";
 
 type NavItem = {
@@ -87,10 +87,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreIsActive = MORE_ITEMS.some((item) => isItemActive(pathname, item.href));
 
-  useEffect(() => {
-    setMoreOpen(false);
-  }, [pathname]);
-
   return (
     <div className={"app-shell" + (collapsed ? " is-sidebar-collapsed" : "")}>
       <aside className="desktop-sidebar" aria-label="Cloudmine workspace">
@@ -155,6 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               href={item.href}
               key={item.href}
               aria-current={active ? "page" : undefined}
+              onClick={() => setMoreOpen(false)}
             >
               <span className="nav-icon" aria-hidden="true">{item.icon}</span>
               <span>{item.label === "Saved Locations" ? "Saved" : item.label}</span>
@@ -182,6 +179,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     href={item.href}
                     key={item.href}
                     aria-current={active ? "page" : undefined}
+                    onClick={() => setMoreOpen(false)}
                   >
                     <span className="nav-icon" aria-hidden="true">{item.icon}</span>
                     <span>{item.label}</span>
