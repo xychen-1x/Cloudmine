@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { LocationSearch } from "@/components/LocationSearch";
 import { LocalTimeClock } from "@/components/LocalTimeClock";
 import {
   getPSGCChildren,
@@ -14,18 +13,6 @@ import type {
 } from "@/lib/psgc/types";
 
 export const revalidate = 86_400;
-
-function PageHeader() {
-  return (
-    <header className="weather-topbar">
-      <Link className="brand brand-small" href="/" aria-label="Cloudmine home">
-        <span className="brand-mark" aria-hidden="true">W</span>
-        <span>weathercast</span>
-      </Link>
-      <div className="page-search"><LocationSearch /></div>
-    </header>
-  );
-}
 
 function formatLevel(level: string): string {
   switch (level) {
@@ -104,51 +91,48 @@ export default async function PhilippineLocationPage({
   const fullName = location.fullName || location.data.name;
 
   return (
-    <>
-      <PageHeader />
-      <main className="weather-page">
-        <div className="weather-page-top" style={{ justifyContent: "flex-end" }}>
-          <Link href="/" className="region-pill">PHILIPPINES</Link>
-        </div>
-        <section className="location-heading">
-          <p className="eyebrow">{formatLevel(location.data.level).toUpperCase()}</p>
-          <h1>{location.data.name}</h1>
-          <p className="location-subtitle">{fullName}</p>
-          <LocalTimeClock timezone="Asia/Manila" />
-          <p className="psgc-code">PSGC code: {location.data.code}</p>
-        </section>
+    <main className="weather-page">
+      <div className="weather-page-top" style={{ justifyContent: "flex-end" }}>
+        <Link href="/" className="region-pill">PHILIPPINES</Link>
+      </div>
+      <section className="location-heading">
+        <p className="eyebrow">{formatLevel(location.data.level).toUpperCase()}</p>
+        <h2>{location.data.name}</h2>
+        <p className="location-subtitle">{fullName}</p>
+        <LocalTimeClock timezone="Asia/Manila" />
+        <p className="psgc-code">PSGC code: {location.data.code}</p>
+      </section>
 
-        <section className="notice-card notice-warning" role="status">
-          <h2>
-            {isBarangay
-              ? "Barangay forecast not available yet"
-              : "Forecast not available for this exact area yet"}
-          </h2>
-          <p>
-            {isBarangay
-              ? "We do not yet have a verified representative coordinate for this barangay. Cloudmine will not substitute the municipality or a nearby place and present it as barangay weather."
-              : "This Philippine administrative area is verified in the PSGC directory, but its forecast coordinates have not yet been verified. Cloudmine will not guess a location point or silently substitute another area."}
-          </p>
-          <p>Forecasts will appear only after a coordinate source and location match are validated.</p>
-        </section>
+      <section className="notice-card notice-warning" role="status">
+        <h3>
+          {isBarangay
+            ? "Barangay forecast not available yet"
+            : "Forecast not available for this exact area yet"}
+        </h3>
+        <p>
+          {isBarangay
+            ? "We do not yet have a verified representative coordinate for this barangay. Cloudmine will not substitute the municipality or a nearby place and present it as barangay weather."
+            : "This Philippine administrative area is verified in the PSGC directory, but its forecast coordinates have not yet been verified. Cloudmine will not guess a location point or silently substitute another area."}
+        </p>
+        <p>Forecasts will appear only after a coordinate source and location match are validated.</p>
+      </section>
 
-        <AreaSections sections={sections} />
+      <AreaSections sections={sections} />
 
-        <footer className="weather-footer">
-          <p>
-            Local PSGC directory: PSA 3Q 2026, as of 30 September 2026. Source:
-            {" "}
-            <a
-              href="https://psa.gov.ph/classification/psgc"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Philippine Statistics Authority
-            </a>.
-          </p>
-          <p>PSA is credited as the source of administrative names and codes.</p>
-        </footer>
-      </main>
-    </>
+      <footer className="weather-footer">
+        <p>
+          Local PSGC directory: PSA 3Q 2026, as of 30 September 2026. Source:
+          {" "}
+          <a
+            href="https://psa.gov.ph/classification/psgc"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Philippine Statistics Authority
+          </a>.
+        </p>
+        <p>PSA is credited as the source of administrative names and codes.</p>
+      </footer>
+    </main>
   );
 }

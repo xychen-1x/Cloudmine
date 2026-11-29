@@ -1,6 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { LocationSearch } from "@/components/LocationSearch";
 import { WeatherDashboard } from "@/components/WeatherDashboard";
 import { getPhilippineForecast } from "@/lib/weather/forecast";
 import { getResponseAgeMinutes } from "@/lib/weather/freshness";
@@ -32,18 +30,6 @@ function toPublicLocation(location: {
   };
 }
 
-function PageHeader() {
-  return (
-    <header className="weather-topbar">
-      <Link className="brand brand-small" href="/" aria-label="Weathercast home">
-        <span className="brand-mark" aria-hidden="true">W</span>
-        <span>weathercast</span>
-      </Link>
-      <div className="page-search"><LocationSearch /></div>
-    </header>
-  );
-}
-
 export default async function WeatherPage({
   params,
 }: {
@@ -69,13 +55,10 @@ export default async function WeatherPage({
 
   const forecast = forecastResult.value;
   return (
-    <>
-      <PageHeader />
-      <WeatherDashboard
-        location={toPublicLocation(location)}
-        forecast={forecast}
-        initialAgeMinutes={getResponseAgeMinutes(forecast.sourceResponseTime)}
-      />
-    </>
+    <WeatherDashboard
+      location={toPublicLocation(location)}
+      forecast={forecast}
+      initialAgeMinutes={getResponseAgeMinutes(forecast.sourceResponseTime)}
+    />
   );
 }

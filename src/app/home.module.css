@@ -1,0 +1,538 @@
+:global(.app-content) {
+  padding-top: 28px;
+}
+
+.page {
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  padding: 4px 0 12px;
+}
+
+.hero {
+  position: relative;
+  min-height: 430px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(320px, .92fr);
+  align-items: stretch;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgba(215, 229, 238, .12);
+  border-radius: 30px;
+  background:
+    radial-gradient(ellipse at 78% 40%, rgba(111, 161, 165, .16), transparent 25rem),
+    linear-gradient(125deg, #1b222b 0%, #171e27 52%, #18252d 100%);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .16);
+}
+
+.hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(17, 20, 25, .34), transparent 74%);
+  content: "";
+}
+
+.heroCopy {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  padding: clamp(30px, 5vw, 62px);
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: #9ed7d2;
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .17em;
+}
+
+.heroTitle {
+  max-width: 620px;
+  margin: 0;
+  color: #f2f4f5;
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(2.7rem, 5.7vw, 5.2rem);
+  font-weight: 800;
+  letter-spacing: -.075em;
+  line-height: 1.02;
+}
+
+.heroTitle span {
+  display: block;
+  color: #9ed7d2;
+  font-weight: 600;
+}
+
+.heroDescription {
+  max-width: 520px;
+  margin: 21px 0 26px;
+  color: #b0bac4;
+  font-size: .94rem;
+  line-height: 1.8;
+}
+
+.searchPanel {
+  max-width: 540px;
+  border: 1px solid rgba(229, 239, 245, .1);
+  border-radius: 18px;
+  padding: 15px;
+  background: rgba(11, 15, 20, .42);
+  backdrop-filter: blur(14px);
+}
+
+.searchLabel {
+  display: block;
+  margin: 0 0 10px 2px;
+  color: #9ba8b3;
+  font-size: .58rem;
+  font-weight: 700;
+  letter-spacing: .15em;
+}
+
+.searchPanel :global(.location-search) {
+  width: 100%;
+}
+
+.searchPanel :global(.search-field) {
+  min-height: 52px;
+  border-color: rgba(158, 215, 210, .3);
+  border-radius: 13px;
+  padding: 0 14px;
+  background: #202832;
+  box-shadow: none;
+}
+
+.searchPanel :global(.search-field:focus-within) {
+  border-color: rgba(158, 215, 210, .72);
+  box-shadow: 0 0 0 3px rgba(158, 215, 210, .08);
+}
+
+.searchPanel :global(.search-symbol) {
+  color: #9ed7d2;
+  font-size: 1.5rem;
+}
+
+.searchPanel :global(.search-field input) {
+  color: #f1f3f5;
+  font-size: .82rem;
+}
+
+.searchPanel :global(.search-field input::placeholder) {
+  color: #82909c;
+}
+
+.searchPanel :global(.search-results) {
+  border-color: rgba(215, 229, 238, .15);
+  border-radius: 13px;
+  background: #202832;
+}
+
+.searchHint {
+  margin: 10px 2px 0;
+  color: #7f8c97;
+  font-size: .67rem;
+  line-height: 1.55;
+}
+
+.atmosphere {
+  position: relative;
+  min-height: 390px;
+  overflow: hidden;
+  align-self: stretch;
+}
+
+.atmosphereHalo {
+  position: absolute;
+  width: min(34vw, 370px);
+  aspect-ratio: 1;
+  top: 50%;
+  left: 52%;
+  border: 1px solid rgba(191, 222, 218, .12);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(157, 206, 195, .1), rgba(157, 206, 195, .025) 57%, transparent 70%);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 90px rgba(143, 192, 185, .08);
+}
+
+.atmosphereOrbit {
+  position: absolute;
+  width: min(27vw, 300px);
+  aspect-ratio: 1;
+  top: 50%;
+  left: 52%;
+  border: 1px dashed rgba(203, 221, 218, .22);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-24deg);
+}
+
+.atmosphereSun {
+  position: absolute;
+  width: clamp(92px, 10vw, 132px);
+  aspect-ratio: 1;
+  top: 23%;
+  left: 51%;
+  border: 1px solid rgba(255, 231, 186, .4);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 31%, #f6dfad, #c69e69 72%);
+  box-shadow: 0 0 65px rgba(220, 178, 119, .2), inset 0 0 22px rgba(255, 248, 222, .18);
+  transform: translateX(-50%);
+}
+
+.atmosphereCloud {
+  position: absolute;
+  width: 190px;
+  height: 92px;
+  right: 13%;
+  bottom: 23%;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .23));
+}
+
+.atmosphereCloud::before,
+.atmosphereCloud::after,
+.atmosphereCloud span,
+.atmosphereCloud i {
+  position: absolute;
+  display: block;
+  border: 1px solid rgba(222, 237, 238, .42);
+  background: linear-gradient(145deg, #d2dedf, #879ba4);
+}
+
+.atmosphereCloud::before {
+  width: 118px;
+  height: 58px;
+  right: 0;
+  bottom: 0;
+  border-radius: 40px 40px 25px 25px;
+  content: "";
+}
+
+.atmosphereCloud::after {
+  width: 74px;
+  height: 74px;
+  right: 54px;
+  bottom: 20px;
+  border-radius: 50%;
+  content: "";
+}
+
+.atmosphereCloud span {
+  width: 58px;
+  height: 58px;
+  right: 6px;
+  bottom: 17px;
+  border-radius: 50%;
+}
+
+.atmosphereCloud i {
+  width: 80px;
+  height: 37px;
+  left: 1px;
+  bottom: 0;
+  border-radius: 24px 24px 18px 18px;
+}
+
+.atmosphereHorizon {
+  position: absolute;
+  width: 82%;
+  height: 1px;
+  right: 0;
+  bottom: 16%;
+  background: linear-gradient(90deg, transparent, rgba(190, 221, 216, .2), transparent);
+  transform: rotate(-13deg);
+}
+
+.atmosphereSparkleOne,
+.atmosphereSparkleTwo {
+  position: absolute;
+  color: rgba(190, 224, 216, .72);
+}
+
+.atmosphereSparkleOne {
+  top: 24%;
+  left: 20%;
+  font-size: 1.45rem;
+}
+
+.atmosphereSparkleTwo {
+  right: 16%;
+  bottom: 47%;
+  font-size: 1.8rem;
+}
+
+.atmosphereCaption {
+  position: absolute;
+  right: 8%;
+  bottom: 8%;
+  color: rgba(190, 207, 207, .52);
+  font-size: .52rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+.outlook {
+  padding: 49px 4px 42px;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 32px;
+  margin-bottom: 22px;
+}
+
+.sectionHeading .eyebrow {
+  margin-bottom: 8px;
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  color: #eef1f3;
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  letter-spacing: -.055em;
+}
+
+.sectionDescription {
+  max-width: 400px;
+  margin: 0 0 3px;
+  color: #9ba6b1;
+  font-size: .78rem;
+  line-height: 1.7;
+}
+
+.outlookGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.outlookCard {
+  position: relative;
+  min-height: 205px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid rgba(215, 229, 238, .1);
+  border-radius: 19px;
+  padding: 20px 21px 18px;
+  background: linear-gradient(145deg, rgba(31, 38, 47, .92), rgba(24, 29, 36, .9));
+  transition: border-color .18s ease, transform .18s ease, background .18s ease;
+}
+
+.outlookCard:hover {
+  border-color: rgba(158, 215, 210, .27);
+  background: linear-gradient(145deg, rgba(36, 46, 54, .96), rgba(25, 32, 39, .96));
+  transform: translateY(-2px);
+}
+
+.cardIndex {
+  color: #7e8b97;
+  font-size: .55rem;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+
+.cardGlyph {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  margin-top: 21px;
+  border: 1px solid rgba(158, 215, 210, .2);
+  border-radius: 12px;
+  background: rgba(158, 215, 210, .07);
+  color: #9ed7d2;
+  font-size: 1.1rem;
+}
+
+.outlookCard h3 {
+  margin: 14px 0 6px;
+  color: #eef1f3;
+  font-family: "Manrope", sans-serif;
+  font-size: .96rem;
+  letter-spacing: -.025em;
+}
+
+.outlookCard p {
+  max-width: 340px;
+  margin: 0;
+  color: #9ba6b1;
+  font-size: .73rem;
+  line-height: 1.65;
+}
+
+.cardFoot {
+  margin-top: auto;
+  padding-top: 19px;
+  color: #72828c;
+  font-size: .53rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.principles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  border-top: 1px solid rgba(215, 229, 238, .1);
+  padding: 23px 4px 20px;
+}
+
+.principles > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.principleMark {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  flex: 0 0 27px;
+  place-items: center;
+  border: 1px solid rgba(158, 215, 210, .18);
+  border-radius: 9px;
+  color: #9ed7d2;
+  font-size: .55rem;
+  font-weight: 700;
+}
+
+.principles strong,
+.principles small {
+  display: block;
+}
+
+.principles strong {
+  color: #dfe5e8;
+  font-size: .72rem;
+  font-weight: 650;
+}
+
+.principles small {
+  margin-top: 4px;
+  color: #87939e;
+  font-size: .63rem;
+  line-height: 1.55;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  border-top: 1px solid rgba(215, 229, 238, .08);
+  padding: 18px 4px 0;
+  color: #727f8a;
+  font-size: .62rem;
+}
+
+@media (max-width: 1000px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, .72fr);
+  }
+
+  .atmosphereCloud {
+    right: 5%;
+    transform: scale(.86);
+    transform-origin: right bottom;
+  }
+
+  .sectionHeading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+  }
+}
+
+@media (max-width: 760px) {
+  :global(.app-content) {
+    padding-top: 18px;
+  }
+
+  .hero {
+    min-height: 0;
+    grid-template-columns: 1fr;
+    border-radius: 24px;
+  }
+
+  .heroCopy {
+    padding: 34px 25px 20px;
+  }
+
+  .heroTitle {
+    font-size: clamp(2.65rem, 11.5vw, 4rem);
+  }
+
+  .heroDescription {
+    margin: 17px 0 21px;
+    font-size: .84rem;
+  }
+
+  .atmosphere {
+    min-height: 220px;
+    margin-top: -12px;
+  }
+
+  .atmosphereHalo {
+    width: 220px;
+    left: 50%;
+  }
+
+  .atmosphereOrbit {
+    width: 176px;
+    left: 50%;
+  }
+
+  .atmosphereSun {
+    width: 78px;
+    top: 12%;
+    left: 50%;
+  }
+
+  .atmosphereCloud {
+    right: 19%;
+    bottom: 13%;
+    transform: scale(.68);
+  }
+
+  .outlook {
+    padding: 35px 2px 28px;
+  }
+
+  .outlookGrid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .outlookCard {
+    min-height: 172px;
+    padding: 17px 18px 15px;
+  }
+
+  .cardGlyph {
+    margin-top: 14px;
+  }
+
+  .principles {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    padding-top: 19px;
+  }
+
+  .footer {
+    flex-direction: column;
+    padding-top: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outlookCard {
+    transition: none;
+  }
+
+  .outlookCard:hover {
+    transform: none;
+  }
+}
