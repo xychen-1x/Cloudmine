@@ -72,7 +72,9 @@ a {
   background:
     radial-gradient(ellipse at 82% -10%, rgba(112, 151, 160, .09), transparent 34rem),
     var(--bg);
-  transition: grid-template-columns .2s ease;
+  /* Switch the grid track immediately: interpolating grid-template-columns forces
+     repeated layout/repaint work while the entire main content reflows. */
+  transition: none;
 }
 
 .app-shell.is-sidebar-collapsed {
@@ -89,7 +91,7 @@ a {
   border-right: 1px solid var(--line);
   padding: 22px 14px 18px;
   background: rgba(17, 20, 25, .88);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
   z-index: 20;
 }
 
