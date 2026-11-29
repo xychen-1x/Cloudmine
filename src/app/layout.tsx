@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./stage2-shell.css";
+import { AppShell } from "@/components/layout/AppShell";
 
 export const metadata: Metadata = {
-  title: "Weathercast — Philippine Weather",
-  description: "A non-commercial, ad-free weather dashboard for cities and towns across the Philippines.",
+  title: "Cloudmine — Weather, with Context",
+  description: "A Philippines-first weather workspace with clear forecasts and useful context.",
 };
 
 export default function RootLayout({
@@ -13,7 +15,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }
